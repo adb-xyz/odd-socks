@@ -17,9 +17,9 @@ On the TV: space pauses, right arrow skips ahead, F is full screen. The menu can
 The site is static, so a free Firebase project passes messages between the TV and the phones. The free Spark plan needs no credit card and allows 100 devices at once.
 
 1. Go to <https://console.firebase.google.com> and create a project. Google Analytics is not needed.
-2. Open **Realtime Database** and create a database. Choose the Belgium location and start in locked mode.
+2. Open **Databases & Storage > Realtime Database** and create a database. Choose the Belgium location (europe-west1) and start in locked mode.
 3. In its **Rules** tab, replace everything with the contents of [`database.rules.json`](database.rules.json) and publish.
-4. Open **Authentication**, press **Get started**, and enable the **Anonymous** sign-in method. Players never see a login.
+4. Open **Security > Authentication**, press **Get started**, and enable **Anonymous** on the **Sign-in method** tab. Players never see a login.
 5. In **Project settings**, under **Your apps**, add a web app (without Firebase Hosting). Copy the `firebaseConfig` it shows into [`config.js`](config.js).
 
 That config is meant to be public. The rules decide who may read and write what: players can only send their own answers and only see their own screen.
