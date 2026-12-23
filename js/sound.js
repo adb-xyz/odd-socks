@@ -1,9 +1,9 @@
 // All sound is synthesised, so there are no audio files to load or license.
 let ctx, master, musicGain, musicTimer;
-export const prefs = Object.assign({ sound: true, voice: true }, JSON.parse(localStorage.getItem('oddsocks.sound') || '{}'));
+export const prefs = Object.assign({ sound: true, voice: true }, JSON.parse(localStorage.getItem('fagots.sound') || '{}'));
 export function setPref(k, v) {
   prefs[k] = v;
-  localStorage.setItem('oddsocks.sound', JSON.stringify(prefs));
+  localStorage.setItem('fagots.sound', JSON.stringify(prefs));
   if (master) master.gain.value = prefs.sound ? 0.5 : 0;
   if (!prefs.voice) window.speechSynthesis?.cancel();
 }
@@ -76,10 +76,7 @@ export function play(name) {
 // One small loop per game, all built from the same bass-and-shaker machine.
 const TUNES = {
   lobby: { pace: 0.2, hat: 1, bass: [98, 123, 147, 165, 175, 165, 147, 123, 131, 165, 196, 220, 233, 220, 196, 165] },
-  sockit: { pace: 0.2, hat: 1, bass: [98, 123, 147, 165, 175, 165, 147, 123, 131, 165, 196, 220, 233, 220, 196, 165] },
-  wool: { pace: 0.24, hat: 0.5, bass: [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 220, 0, 175, 0, 196, 0] },
-  moth: { pace: 0.3, hat: 0.35, bass: [73, 0, 0, 78, 73, 0, 0, 0, 69, 0, 0, 73, 69, 0, 87, 0] },
-  press: { pace: 0.15, hat: 1.2, bass: [110, 110, 220, 110, 131, 131, 262, 131, 147, 147, 294, 147, 131, 131, 262, 165] },
+  write: { pace: 0.24, hat: 0.5, bass: [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 220, 0, 175, 0, 196, 0] },
 };
 let tuneName = null;
 export function music(name) {
@@ -108,9 +105,9 @@ export function say(text) {
   if (!synth || !prefs.voice || !prefs.sound) return;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB';
-  const voices = synth.getVoices().filter((v) => v.lang.startsWith('en'));
-  u.voice = voices.find((v) => /natural|google uk/i.test(v.name)) || voices.find((v) => v.lang === 'en-GB') || voices[0] || null;
+  u.lang = 'nl-BE';
+  const voices = synth.getVoices().filter((v) => v.lang.startsWith('nl'));
+  u.voice = voices.find((v) => /natural|google/i.test(v.name)) || voices.find((v) => v.lang === 'nl-BE') || voices[0] || null;
   u.rate = 1.02;
   synth.speak(u);
 }

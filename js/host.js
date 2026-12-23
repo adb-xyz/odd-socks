@@ -2,25 +2,21 @@
 import * as net from './net.js';
 import qrcode from '../vendor/qrcode.js';
 import { h } from './dom.js';
-import { sock, SOCKS } from './sock.js';
+import { pint, PINTS } from './pint.js';
 import { play, music, say, hush, unlock, prefs, setPref } from './sound.js';
 import { shuffle } from './games/base.js';
-import { GAMES, gameOf, MIN_PLAYERS, MAX_PLAYERS } from './games/index.js';
+import { GAMES, gameOf, startGame as begin, MIN_PLAYERS, MAX_PLAYERS } from './games/index.js';
 import { assemble } from './net-pieces.js';
-import { tv, who, button, sockOf } from './tv/kit.js';
-import sockit from './tv/sockit.js';
-import wool from './tv/wool.js';
-import moth from './tv/moth.js';
-import press from './tv/press.js';
-
-const TV = { sockit, wool, moth, press };
+import { checkPack, dropPack, keepPack, loadPack } from './pack.js';
+import { tv, who, button, pintOf } from './tv/kit.js';
+import scenes from './tv/show.js';
 
 if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches && !location.search.includes('tv')) {
   location.replace('play.html' + location.search);
 }
 
-const SAVE = 'oddsocks.room';
-const USED = 'oddsocks.used';
+const SAVE = 'fagots.room';
+const USED = 'fagots.used';
 const GONE_MS = 15000; // a locked phone gets this long before the game stops waiting for it
 
 const stage = document.getElementById('stage');
@@ -30,6 +26,7 @@ const menu = document.getElementById('menu');
 let room = null; // network handle
 let R = null; // room state that survives a reload: { code, seats, seen, nextPid, gameNo, pick, game }
 let game = null; // the running game, wrapping R.game
+let pack = null; // the group: people, quotes, photos
 let up = {}; // latest data from all phones
 const offSince = {};
 
@@ -41,19 +38,31 @@ const online = (seat) => up[seat.uid]?.on === true;
 const vip = () => R.seats.find(online);
 const playing = () => game && game.s.phase !== 'podium';
 
-function join(uid, rawName) {
-  const name = String(rawName ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
-  const refuse = (err) => room.send(uid, { k: 'join', err, n: Date.now() });
-  if (!name) return refuse('Type a name first.');
+const notices = {}; // why somebody has to choose again
+/** Before you have a seat, your phone shows who is in the group. */
+function askWho(uid, err) {
+  if (err) notices[uid] = { err, n: Date.now() };
+  const people = pack.people.map(({ id, name }) => {
+    const seat = R.seats.find((s) => s.who === id);
+    return { id, name, taken: Boolean(seat && seat.uid !== uid && online(seat)) };
+  });
+  room.send(uid, { k: 'join', people, ...notices[uid] });
+}
+
+function join(uid, { who: id, name: raw }) {
+  const person = pack.people.find((p) => p.id === id);
+  const name = person ? person.name : String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  if (!name) return askWho(uid, 'Typ eerst een naam.');
   const mine = R.seats.find((s) => s.uid === uid);
   const same = R.seats.find((s) => s !== mine && s.name.toLowerCase() === name.toLowerCase());
-  if (same && (mine || online(same))) return refuse('That name is taken. Try another one.');
-  if (same) { same.uid = uid; return; } // same person, new browser
-  if (mine) { mine.name = name; return; }
-  if (R.seats.length >= MAX_PLAYERS) return refuse(`This room is full (${MAX_PLAYERS} players).`);
-  const taken = new Set(R.seats.map((s) => s.sock));
-  const free = shuffle(SOCKS.map((_, i) => i).filter((i) => !taken.has(i)));
-  R.seats.push({ pid: 'p' + R.nextPid++, uid, name, sock: free[0] });
+  if (mine) return;
+  if ((same && online(same)) || (!person && pack.people.some((p) => p.name.toLowerCase() === name.toLowerCase()))) return askWho(uid, `${name} is al bezet. Kies iemand anders.`);
+  if (same) { same.uid = uid; delete notices[uid]; return; } // same person, new browser
+  if (R.seats.length >= MAX_PLAYERS) return askWho(uid, `De toog is vol (${MAX_PLAYERS} spelers).`);
+  const taken = new Set(R.seats.map((s) => s.pint));
+  const free = shuffle(PINTS.map((_, i) => i).filter((i) => !taken.has(i)));
+  R.seats.push({ pid: 'p' + R.nextPid++, uid, name, who: person?.id || null, pint: free[0] });
+  delete notices[uid];
   play('join');
 }
 
@@ -61,16 +70,16 @@ function kick(pid) {
   const seat = seatOf(pid);
   R.seats = R.seats.filter((s) => s !== seat);
   game?.removePlayer(pid);
-  room.send(seat.uid, { k: 'join', err: 'The TV removed you from the room.', n: Date.now() });
+  askWho(seat.uid, 'De tv heeft je van de toog gehaald.');
   changed();
 }
 
 function command(seat, { c, g }) {
-  if (c === 'sock' && !playing()) {
-    const taken = new Set(R.seats.map((s) => s.sock));
-    for (let i = 1; i < SOCKS.length; i++) {
-      const next = (seat.sock + i) % SOCKS.length;
-      if (!taken.has(next)) { seat.sock = next; play('pop'); break; }
+  if (c === 'pint' && !playing()) {
+    const taken = new Set(R.seats.map((s) => s.pint));
+    for (let i = 1; i < PINTS.length; i++) {
+      const next = (seat.pint + i) % PINTS.length;
+      if (!taken.has(next)) { seat.pint = next; play('pop'); break; }
     }
   }
   if (seat !== vip() || playing()) return;
@@ -92,11 +101,10 @@ function startGame() {
     }
     return shuffle(fresh).slice(0, need);
   };
-  const { Engine, deck } = GAMES[R.pick];
-  const cards = deck(deal);
-  localStorage.setItem(USED, JSON.stringify(used));
   R.gameNo++;
-  game = Engine.create({ id: 'g' + R.gameNo, pids, ...cards, now: net.now() });
+  const people = Object.fromEntries(R.seats.map((s) => [s.pid, s.who]));
+  game = begin(R.pick, { id: 'g' + R.gameNo, pids, who: people, pack, deal, now: net.now() });
+  localStorage.setItem(USED, JSON.stringify(used));
   R.game = game.s;
   changed();
 }
@@ -126,8 +134,8 @@ function sync() {
   for (const [uid, data] of Object.entries(up)) {
     if (data.on === true) delete offSince[uid]; else offSince[uid] ??= Date.now();
     if (data.hello) {
-      const { name, n } = parse(data.hello) || {};
-      if (n && n !== R.seen[uid]) { R.seen[uid] = n; join(uid, name); }
+      const hello = parse(data.hello);
+      if (hello?.n && hello.n !== R.seen[uid]) { R.seen[uid] = hello.n; join(uid, hello); }
     }
     const seat = R.seats.find((s) => s.uid === uid);
     for (const [key, { json, parts }] of Object.entries(assemble(data.acts))) {
@@ -139,6 +147,7 @@ function sync() {
       room.clearAct(uid, parts);
     }
   }
+  for (const [uid, data] of Object.entries(up)) if (data.on === true && !R.seats.some((s) => s.uid === uid)) askWho(uid);
   changed();
 }
 const parse = (json) => { try { return JSON.parse(json); } catch { return null; } };
@@ -159,12 +168,12 @@ function changed() {
     let view;
     const boss = seat === vip();
     if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS, pick: R.pick, games: Object.entries(GAMES).map(([id, { title, blurb }]) => ({ id, title, blurb })) };
-    else if (!game.s.pids.includes(seat.pid)) view = { k: 'wait', title: 'You are in!', sub: playing() ? 'This game is already running, so you join the next one.' : 'The next game starts soon.' };
+    else if (!game.s.pids.includes(seat.pid)) view = { k: 'wait', title: 'Je bent erbij!', sub: playing() ? 'Dit spel is al bezig. Je doet mee vanaf het volgende.' : 'Het volgende spel begint zo.' };
     else view = { ...game.viewFor(seat.pid), ...(game.s.phase === 'podium' && { vip: boss }) };
-    const { holes = 0, ...rest } = view;
+    const rest = { ...view };
     // The game talks about players by id; phones need a name and a face.
-    if (rest.options) rest.options = rest.options.map((o) => (o.pid ? { i: o.i, t: who(o.pid).name, sock: who(o.pid).sock } : o));
-    room.send(seat.uid, { ...rest, me: { name: seat.name, sock: seat.sock, holes } });
+    if (rest.options) rest.options = rest.options.map((o) => (o.pid ? { i: o.i, t: who(o.pid).name, pint: who(o.pid).pint } : o));
+    room.send(seat.uid, { ...rest, me: { name: seat.name, pint: seat.pint } });
   }
 }
 
@@ -197,14 +206,13 @@ function render() {
   if (!room) return scene('title', titleScene);
   drawHud();
   tv.game = game;
-  const kind = game ? game.s.kind || 'sockit' : 'lobby';
-  document.body.dataset.game = kind;
+  document.body.dataset.game = game && game.s.phase !== 'podium' ? game.mode : 'lobby';
   if (!game) { music('lobby'); return scene('lobby', lobbyScene); }
   const { phase } = game.s;
-  music(TV[kind].tune(phase) || null);
+  music(scenes.tune(phase) || null);
   if (phase === 'scores') return scene(game.sceneKey, scoreScene);
   if (phase === 'podium') return scene(game.sceneKey, podiumScene);
-  return scene(...TV[kind].scene(game.s));
+  return scene(...scenes.scene(game.s));
 }
 
 let lastTick = null;
@@ -223,44 +231,68 @@ function update() {
   }
   lastTick = secs;
   document.querySelector('.paused')?.remove();
-  if (paused != null) document.body.append(h('div.paused', null, 'Paused'));
+  if (paused != null) document.body.append(h('div.paused', null, 'Pauze'));
 }
 
 function drawHud() {
   hud.replaceChildren(
-    game ? h('span.code', { title: 'Room code' }, R.code) : '',
+    game ? h('span.code', { title: 'Kamercode' }, R.code) : '',
     h('button', { type: 'button', onclick: openMenu }, 'Menu'),
   );
 }
 
+async function usePack(read, status) {
+  try {
+    pack = checkPack(await read());
+    await keepPack(pack);
+    drawn = '';
+    render();
+  } catch (e) {
+    console.warn(e);
+    status.textContent = e instanceof SyntaxError ? 'Dat bestand kan ik niet lezen.' : e.message;
+  }
+}
+const readFile = async (file) => JSON.parse(await file.text());
+
 function titleScene() {
   const saved = parse(localStorage.getItem(SAVE));
-  const resumable = saved && Date.now() - saved.savedAt < 6 * 3600e3;
-  const status = h('p', { role: 'status' });
+  const resumable = pack && saved && Date.now() - saved.savedAt < 6 * 3600e3 && saved.pack === pack.name;
+  const status = h('p.status', { role: 'status' });
   const open = async (resume, ev) => {
     unlock();
     ev.currentTarget.disabled = true;
-    status.textContent = 'Opening the laundromat...';
+    status.textContent = 'De vaten worden aangesloten...';
     try { await openRoom(resume ? saved : null); } catch (e) {
       console.error(e);
+      room = null;
       drawn = '';
       render();
-      stage.querySelector('[role=status]').textContent = 'Could not reach Firebase. Check the internet connection and the setup in README.md.';
+      stage.querySelector('[role=status]').textContent = 'Geen verbinding met Firebase. Kijk het internet na en probeer opnieuw.';
     }
   };
+  const input = h('input', { type: 'file', id: 'pack', accept: '.json,application/json', onchange: () => { if (input.files[0]) usePack(() => readFile(input.files[0]), status); } });
+  const pick = (text) => h('label.filepick', { for: 'pack' }, text, input);
+  const demo = () => usePack(async () => (await fetch('demo-pack.json')).json(), status);
   return h('section.scene.title', null,
     h('div', null,
-      h('h1.logo', { 'aria-label': 'Odd Socks' }, h('span', null, 'Odd'), h('span', null, 'Socks')),
-      h('p', null, 'The party game for 4 to 12 people who lost their other half in the wash. One big screen, everybody\'s phones.'),
-      net.configured
-        ? h('div.row', null,
-          resumable && button(`Back to room ${saved.code}`, (e) => open(true, e)),
-          button('Open a new room', (e) => open(false, e), resumable ? 'btn.alt' : 'btn'),
-          h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : ''), style: { 'align-self': 'center', color: 'inherit' } }, 'Join on this device'))
-        : h('div.setup', null, 'Almost there: this copy is not connected to Firebase yet. Follow "Connect Firebase" in README.md, then reload.'),
+      h('h1.logo', { 'aria-label': 'Les Fagots Jackbox' }, h('span', null, 'Les Fagots'), h('span', null, 'Jackbox')),
+      h('p', null, pack ? `Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Geladen: ${pack.name}.` : 'Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Kies eerst het spelbestand op deze computer. Dat moet maar één keer.'),
+      !net.configured ? h('p', null, 'Deze versie is nog niet met Firebase verbonden. Zie README.md.')
+        : pack ? h('div.row', null,
+          resumable && button(`Terug naar kamer ${saved.code}`, (e) => open(true, e)),
+          button('Open een kamer', (e) => open(false, e), resumable ? 'btn.alt' : 'btn'),
+          h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, 'Meespelen op dit toestel'))
+          : h('div.row', null, h('label.btn', { for: 'pack' }, 'Kies het spelbestand'), button('Probeer het voorbeeld', demo, 'btn.alt'), h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, 'Meespelen op dit toestel')),
+      pack ? h('p.small', null, pick('Ander spelbestand kiezen'), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, 'Wis het van deze computer')) : h('span.away', null, input),
       status),
-    h('div.pile', { 'aria-hidden': 'true' }, sock(0), sock(5), sock(3)));
+    h('div.pile', { 'aria-hidden': 'true' }, pint(1), pint(0), pint(3)));
 }
+addEventListener('dragover', (e) => { if (!room) e.preventDefault(); });
+addEventListener('drop', (e) => {
+  if (room || !e.dataTransfer?.files[0]) return;
+  e.preventDefault();
+  usePack(() => readFile(e.dataTransfer.files[0]), stage.querySelector('[role=status]'));
+});
 
 async function openRoom(saved) {
   await net.connect();
@@ -268,13 +300,14 @@ async function openRoom(saved) {
   if (room) R = saved;
   else {
     room = await net.openRoom();
-    R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, pick: 'sockit', game: null };
+    R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, pick: 'show', pack: pack.name, game: null };
   }
-  R.pick ??= 'sockit';
+  if (!Object.hasOwn(GAMES, R.pick)) R.pick = 'show';
+  tv.pack = pack;
   game = R.game ? gameOf(R.game) : null;
   // Read every phone's status once before the clock runs, so nobody looks gone.
   room.listen(onPhones);
-  room.presence((on) => toast(on ? null : 'Connection lost. Reconnecting...'));
+  room.presence((on) => toast(on ? null : 'Verbinding weg. Even opnieuw proberen...'));
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 
@@ -289,39 +322,35 @@ function lobbyScene() {
   const qr = qrcode(0, 'M');
   qr.addData(url.href);
   qr.make();
-  const code = h('div', { role: 'img', 'aria-label': 'QR code to join' });
+  const code = h('div', { role: 'img', 'aria-label': 'QR-code om mee te doen' });
   code.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   const typed = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
-  const lines = h('div.lines');
+  const lines = h('div.bar');
   const go = h('div.go');
-  const menuCards = h('div.games', { role: 'group', 'aria-label': 'Choose a game' }, Object.entries(GAMES).map(([id, { title, blurb }]) => h('button.game', { type: 'button', 'data-id': id, onclick: () => choose(id) }, h('b', null, title), h('span', null, blurb))));
+  const menuCards = h('div.games', { role: 'group', 'aria-label': 'Kies een spel' }, Object.entries(GAMES).map(([id, { title, blurb }]) => h('button.game', { type: 'button', 'data-id': id, onclick: () => choose(id) }, h('b', null, title), h('span', null, blurb))));
   const el = h('section.scene.lobby', { 'data-join': url.href },
-    h('div.ticket', null, code, h('p.how', null, 'Scan to join, or go to ', h('b', null, typed), ' with code'), h('p.code', null, R.code)),
+    h('div.ticket', null, code, h('p.how', null, 'Scan, of ga naar ', h('b', null, typed), ' met code'), h('p.code', null, R.code)),
     h('div', { style: { display: 'flex', 'flex-direction': 'column', 'justify-content': 'center' } }, lines, menuCards, go));
 
   let last = '';
   tv.onUpdate = () => {
     for (const card of menuCards.children) card.setAttribute('aria-pressed', String(card.dataset.id === R.pick));
-    const now = JSON.stringify(R.seats.map((s) => [s.pid, s.name, s.sock, online(s)]));
+    const now = JSON.stringify(R.seats.map((s) => [s.pid, s.name, s.pint, online(s)]));
     if (now === last) return;
     last = now;
-    const sag = [1.75, 3, 3.7, 3.7, 3.1, 1.9];
-    lines.replaceChildren(...[0, 1].map((row) => {
-      const line = h('div.line');
-      line.innerHTML = '<svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 76 100 0" fill="none" stroke="#f3f6ff" vector-effect="non-scaling-stroke" style="stroke-width:.45rem"/></svg>';
-      R.seats.slice(row * 6, row * 6 + 6).forEach((s, i) => {
-        const cls = ['peg', !online(s) && 'off', !known.has(s.pid) && 'new'].filter(Boolean).join('.');
-        known.add(s.pid);
-        line.append(h('div.' + cls, { style: { '--sag': sag[i] + 'rem', '--d': `${-(i * 0.7 + row)}s` } }, sock(s.sock), h('span.who', null, s.name)));
-      });
-      return line;
+    lines.className = R.seats.length > 8 ? 'bar two' : 'bar';
+    lines.style.setProperty('--cols', R.seats.length > 8 ? 6 : Math.max(6, R.seats.length));
+    lines.replaceChildren(...R.seats.map((s, i) => {
+      const cls = ['peg', !online(s) && 'off', !known.has(s.pid) && 'new'].filter(Boolean).join('.');
+      known.add(s.pid);
+      return h('div.' + cls, { style: { '--d': `${-i * 0.7}s` } }, pint(s.pint), h('span.who', null, s.name));
     }));
     const n = R.seats.filter(online).length;
     const start = button('Start', startGame);
     start.disabled = n < MIN_PLAYERS;
     go.replaceChildren(start, h('span', null,
-      n < MIN_PLAYERS ? `${n || 'No'} sock${n === 1 ? '' : 's'} on the line. You need at least ${MIN_PLAYERS}, and 4 or more is best.`
-        : `${n} socks on the line. Start here, or ${vip().name} can start from their phone.`));
+      n < MIN_PLAYERS ? `${n || 'Nog niemand'} aan de toog. Je moet minstens met ${MIN_PLAYERS} zijn.`
+        : `${n} aan de toog. Start hier, of laat ${vip().name} het op de gsm doen.`));
   };
   return el;
 }
@@ -330,13 +359,13 @@ function table(cols) {
   const ranks = game.ranking();
   const rows = Math.ceil(ranks.length / cols);
   return h('div.table', { style: { '--cols': cols, '--rows': rows } }, ranks.map(({ pid, score, rank }, i) => h('div' + (rank === 1 && score > 0 ? '.first' : ''), { style: { '--d': `${i * 0.08}s` } },
-    h('span.rank', null, `${rank}`), sockOf(pid), h('span', null, who(pid).name),
+    h('span.rank', null, `${rank}`), pintOf(pid), h('span', null, who(pid).name),
     h('span.plus', null, game.s.gained[pid] && game.s.phase === 'scores' ? `+${game.s.gained[pid]}` : ''), h('span.pts', null, `${score}`))));
 }
 
 function scoreScene() {
   play('score');
-  return h('section.scene.board', null, h('h1', null, game.s.round === 1 ? 'After the first wash' : 'Before the final spin'), table(game.ranking().length > 6 ? 2 : 1));
+  return h('section.scene.board', null, h('h1', null, game.s.round === game.s.rounds.length - 1 ? 'Tussenstand, met nog één ronde' : `Tussenstand na ronde ${game.s.round}`), table(game.ranking().length > 6 ? 2 : 1));
 }
 
 function podiumScene() {
@@ -345,12 +374,12 @@ function podiumScene() {
   const names = top.map((r) => who(r.pid).name);
   const draw = top.length > 1;
   play('win');
-  say(draw ? `It is a tie between ${names.join(' and ')}!` : `${names[0]} wins!`);
-  const again = button('Play again', startGame);
+  say(draw ? `Gelijkspel tussen ${names.join(' en ')}!` : `${names[0]} wint!`);
+  const again = button('Nog eens', startGame);
   return h('section.scene.podium', null,
-    h('div.champ', null, sock(who(top[0].pid).sock, 'sock', Math.min(2, game.s.holes?.[top[0].pid] || 0)), h('h1' + (draw ? '.many' : ''), null, draw ? names.slice(0, 3).join(' & ') : names[0]), h('p', null, draw ? 'share the top drawer' : 'gets the top drawer')),
-    h('div', null, table(1), h('div.row', null, again, button('Back to lobby', toLobby, 'btn.alt'))),
-    ...Array.from({ length: 12 }, (_, i) => h('i.bubble', { 'aria-hidden': 'true', style: { '--x': `${(i * 37) % 100}%`, '--s': `${2 + (i * 7) % 5}rem`, '--t': `${5 + (i % 5)}s`, '--d': `${-i * 0.9}s` } })));
+    h('div.champ', null, pintOf(top[0].pid), h('h1' + (draw ? '.many' : ''), null, draw ? names.slice(0, 3).join(' & ') : names[0]), h('p', null, draw ? 'delen de eerste plaats' : 'moet geen pinten meer betalen vanavond')),
+    h('div', null, table(1), h('div.row', null, again, button('Ander spel', toLobby, 'btn.alt'))),
+    ...Array.from({ length: 12 }, (_, i) => h('i.fizz', { 'aria-hidden': 'true', style: { '--x': `${(i * 37) % 100}%`, '--s': `${2 + (i * 7) % 5}rem`, '--t': `${5 + (i % 5)}s`, '--d': `${-i * 0.9}s` } })));
 }
 
 /* ---------- Menu and keys ---------- */
@@ -359,18 +388,18 @@ function openMenu() {
   const item = (label, fn) => h('button', { type: 'button', onclick: () => { menu.close(); fn(); } }, label);
   const live = playing();
   menu.replaceChildren(
-    h('h2', null, `Room ${R.code}`),
+    h('h2', null, `Kamer ${R.code}`),
     h('div.grid', null,
-      live && item(game.s.paused != null ? 'Resume (space)' : 'Pause (space)', togglePause),
-      live && item('Skip ahead (right arrow)', skip),
-      item(prefs.sound ? 'Turn sound off' : 'Turn sound on', () => setPref('sound', !prefs.sound)),
-      item(prefs.voice ? 'Turn narrator off' : 'Turn narrator on', () => setPref('voice', !prefs.voice)),
-      item('Full screen (F)', fullscreen),
-      game && item(live ? 'End this game, back to lobby' : 'Back to lobby', toLobby),
-      item('Close this room', () => { room.close(); localStorage.removeItem(SAVE); location.reload(); })),
-    R.seats.length ? h('h3', null, 'Remove a player') : '',
+      live && item(game.s.paused != null ? 'Verder (spatie)' : 'Pauze (spatie)', togglePause),
+      live && item('Sla over (pijl rechts)', skip),
+      item(prefs.sound ? 'Geluid uit' : 'Geluid aan', () => setPref('sound', !prefs.sound)),
+      item(prefs.voice ? 'Verteller uit' : 'Verteller aan', () => setPref('voice', !prefs.voice)),
+      item('Volledig scherm (F)', fullscreen),
+      game && item(live ? 'Stop dit spel, terug naar de toog' : 'Terug naar de toog', toLobby),
+      item('Sluit deze kamer', () => { room.close(); localStorage.removeItem(SAVE); location.reload(); })),
+    R.seats.length ? h('h3', null, 'Speler verwijderen') : '',
     h('div.kick', null, R.seats.map((s) => item(s.name, () => kick(s.pid)))),
-    h('h3'), item('Close menu', () => {}));
+    h('h3'), item('Menu sluiten', () => {}));
   menu.showModal();
 }
 function togglePause() {
@@ -397,4 +426,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && room) navigator.wakeLock?.request('screen').catch(() => {});
 });
 
-render();
+loadPack().then((p) => {
+  try { pack = p && checkPack(p); } catch { pack = null; }
+  render();
+});
