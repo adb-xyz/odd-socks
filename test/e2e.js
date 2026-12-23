@@ -11,6 +11,7 @@ const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const NAMES = ['Arlo', 'Bibi', 'Casper', 'Dorien', 'Emile', 'Fenna', 'Gust', 'Hanne', 'Ibe', 'Jefke', 'Kaat', 'WWWWWWWWWWWW'];
 const JOKES = ['My ex, but in a kayak', 'No.', 'It smelled like that when I got here', 'Forty wet accountants and absolutely nobody brought a towel, not even Steve, sadly', '<b>bold</b> & "quoted"', 'Cheese, then regret'];
+const live = process.env.LIVE; // test a deployed copy instead, for example https://you.github.io/odd-socks/
 const errors = [];
 const watch = (page, who) => {
   page.on('pageerror', (e) => errors.push(`${who}: ${e.message}`));
@@ -32,7 +33,7 @@ async function party(browser, n, port, { reload = false } = {}) {
     }));
     assert.deepEqual(bad, [], `${n} players, ${name}: does not fit`);
   };
-  await tv.goto(`http://localhost:${port}/?emu=1`);
+  await tv.goto(live || `http://localhost:${port}/?emu=1`);
   await shot('title');
   await tv.click('text=Open a new room');
   const url = await tv.locator('.lobby').getAttribute('data-join');
@@ -150,7 +151,7 @@ const port = 8123;
 const server = await serve(port);
 const browser = await chromium.launch();
 try {
-  await checkRules();
+  if (!live) await checkRules();
   const sizes = (process.env.PLAYERS || '4,12').split(',').map(Number);
   await Promise.all(sizes.map((n) => party(browser, n, port, { reload: n === 4 })));
   assert.deepEqual(errors, [], 'no browser errors');
