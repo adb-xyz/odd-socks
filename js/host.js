@@ -5,9 +5,9 @@ import { h } from './dom.js';
 import { pint, PINTS } from './pint.js';
 import { play, music, say, hush, unlock, prefs, setPref } from './sound.js';
 import { shuffle } from './games/base.js';
-import { GAMES, gameOf, startGame as begin, MIN_PLAYERS, MAX_PLAYERS } from './games/index.js';
+import { gamesFor, gameOf, startGame as begin, MIN_PLAYERS, MAX_PLAYERS } from './games/index.js';
 import { assemble } from './net-pieces.js';
-import { checkPack, dropPack, keepPack, loadPack } from './pack.js';
+import { checkPack, dropPack, giveFile, keepPack, loadPack } from './pack.js';
 import { tv, who, button, pintOf } from './tv/kit.js';
 import scenes from './tv/show.js';
 
@@ -117,7 +117,7 @@ function markUsed(prompts) {
 }
 
 function choose(kind) {
-  if (!Object.hasOwn(GAMES, kind) || kind === R.pick) return;
+  if (!Object.hasOwn(gamesFor(pack), kind) || kind === R.pick) return;
   R.pick = kind;
   play('pop');
   changed();
@@ -167,7 +167,7 @@ function changed() {
   for (const seat of R.seats) {
     let view;
     const boss = seat === vip();
-    if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS, pick: R.pick, games: Object.entries(GAMES).map(([id, { title, blurb }]) => ({ id, title, blurb })) };
+    if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS, pick: R.pick, games: Object.entries(gamesFor(pack)).map(([id, { title, blurb }]) => ({ id, title, blurb })) };
     else if (!game.s.pids.includes(seat.pid)) view = { k: 'wait', title: 'Je bent erbij!', sub: playing() ? 'Dit spel is al bezig. Je doet mee vanaf het volgende.' : 'Het volgende spel begint zo.' };
     else view = { ...game.viewFor(seat.pid), ...(game.s.phase === 'podium' && { vip: boss }) };
     const rest = { ...view };
@@ -253,6 +253,13 @@ async function usePack(read, status) {
   }
 }
 const readFile = async (file) => JSON.parse(await file.text());
+/** A spelbestand is used right away. A WhatsApp export first becomes one, on its own page. */
+async function useFile(file, status) {
+  if (!/\.(zip|txt)$/i.test(file.name)) return usePack(() => readFile(file), status);
+  status.textContent = 'De chat wordt opengemaakt...';
+  try { await giveFile(file); } catch (e) { console.warn(e); } // too big to hand over: they pick it again there
+  location.href = 'maker.html';
+}
 
 function titleScene() {
   const saved = parse(localStorage.getItem(SAVE));
@@ -270,20 +277,20 @@ function titleScene() {
       stage.querySelector('[role=status]').textContent = 'Geen verbinding met Firebase. Kijk het internet na en probeer opnieuw.';
     }
   };
-  const input = h('input', { type: 'file', id: 'pack', accept: '.json,application/json', onchange: () => { if (input.files[0]) usePack(() => readFile(input.files[0]), status); } });
+  const input = h('input', { type: 'file', id: 'pack', accept: '.json,.zip,.txt,application/json,application/zip,text/plain', onchange: () => { if (input.files[0]) useFile(input.files[0], status); } });
   const pick = (text) => h('label.filepick', { for: 'pack' }, text, input);
   const demo = () => usePack(async () => (await fetch('demo-pack.json')).json(), status);
   return h('section.scene.title', null,
     h('div', null,
       h('h1.logo', { 'aria-label': 'Les Fagots Jackbox' }, h('span', null, 'Les Fagots'), h('span', null, 'Jackbox')),
-      h('p', null, pack ? `Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Geladen: ${pack.name}.` : 'Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Kies eerst het spelbestand op deze computer. Dat moet maar één keer.'),
+      h('p', null, pack ? `Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Geladen: ${pack.name}.` : 'Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Kies de WhatsApp-export van jullie groep (zip), of een spelbestand dat je al hebt.'),
       !net.configured ? h('p', null, 'Deze versie is nog niet met Firebase verbonden. Zie README.md.')
         : pack ? h('div.row', null,
           resumable && button(`Terug naar kamer ${saved.code}`, (e) => open(true, e)),
           button('Open een kamer', (e) => open(false, e), resumable ? 'btn.alt' : 'btn'),
           h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, 'Meespelen op dit toestel'))
-          : h('div.row', null, h('label.btn', { for: 'pack' }, 'Kies het spelbestand'), button('Probeer het voorbeeld', demo, 'btn.alt'), h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, 'Meespelen op dit toestel')),
-      pack ? h('p.small', null, pick('Ander spelbestand kiezen'), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, 'Wis het van deze computer')) : h('span.away', null, input),
+          : h('div.row', null, h('label.btn', { for: 'pack' }, 'Kies een bestand'), button('Probeer het voorbeeld', demo, 'btn.alt'), h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, 'Meespelen op dit toestel')),
+      pack ? h('p.small', null, pick('Andere groep of ander bestand'), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, 'Wis het van deze computer')) : h('span.away', null, input),
       status),
     h('div.pile', { 'aria-hidden': 'true' }, pint(1), pint(0), pint(3)));
 }
@@ -291,7 +298,7 @@ addEventListener('dragover', (e) => { if (!room) e.preventDefault(); });
 addEventListener('drop', (e) => {
   if (room || !e.dataTransfer?.files[0]) return;
   e.preventDefault();
-  usePack(() => readFile(e.dataTransfer.files[0]), stage.querySelector('[role=status]'));
+  useFile(e.dataTransfer.files[0], stage.querySelector('[role=status]'));
 });
 
 async function openRoom(saved) {
@@ -302,7 +309,7 @@ async function openRoom(saved) {
     room = await net.openRoom();
     R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, pick: 'show', pack: pack.name, game: null };
   }
-  if (!Object.hasOwn(GAMES, R.pick)) R.pick = 'show';
+  if (!Object.hasOwn(gamesFor(pack), R.pick)) R.pick = 'show';
   tv.pack = pack;
   game = R.game ? gameOf(R.game) : null;
   // Read every phone's status once before the clock runs, so nobody looks gone.
@@ -327,7 +334,7 @@ function lobbyScene() {
   const typed = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
   const lines = h('div.bar');
   const go = h('div.go');
-  const menuCards = h('div.games', { role: 'group', 'aria-label': 'Kies een spel' }, Object.entries(GAMES).map(([id, { title, blurb }]) => h('button.game', { type: 'button', 'data-id': id, onclick: () => choose(id) }, h('b', null, title), h('span', null, blurb))));
+  const menuCards = h('div.games', { role: 'group', 'aria-label': 'Kies een spel' }, Object.entries(gamesFor(pack)).map(([id, { title, blurb }]) => h('button.game', { type: 'button', 'data-id': id, onclick: () => choose(id) }, h('b', null, title), h('span', null, blurb))));
   const el = h('section.scene.lobby', { 'data-join': url.href },
     h('div.ticket', null, code, h('p.how', null, 'Scan, of ga naar ', h('b', null, typed), ' met code'), h('p.code', null, R.code)),
     h('div', { style: { display: 'flex', 'flex-direction': 'column', 'justify-content': 'center' } }, lines, menuCards, go));

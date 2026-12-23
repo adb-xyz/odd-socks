@@ -26,6 +26,10 @@ export const loadPack = () => run('readonly', (s) => s.get('pack')).then((p) => 
 export const keepPack = (pack) => run('readwrite', (s) => s.put(pack, 'pack')).catch((e) => console.warn('[pack]', e?.message));
 export const dropPack = () => run('readwrite', (s) => s.delete('pack')).catch(() => {});
 
+/** Hands a chosen WhatsApp export from the TV page to the page that reads it. */
+export const giveFile = (file) => run('readwrite', (s) => s.put(file, 'export'));
+export const takeFile = () => run('readwrite', (s) => { const r = s.get('export'); s.delete('export'); return r; }).catch(() => null);
+
 const text = (x) => typeof x === 'string' && x.trim() !== '';
 /** Returns the pack if it is usable, or throws an Error with a readable reason. */
 export function checkPack(p) {
@@ -43,7 +47,7 @@ export function checkPack(p) {
   list('scenes', 2, text);
   list('crimes', 12, (x) => (x.by === '*' || ids.has(x.by)) && text(x.text));
   list('counts', 3, (x) => text(x.q) && Number.isInteger(x.a) && x.a >= 0);
-  list('photos', 3, (x) => text(x.id) && /^data:image\/(jpeg|png|webp|svg\+xml)[;,]/.test(x.src));
+  if (p.photos?.length !== 0) list('photos', 3, (x) => text(x.id) && /^data:image\/(jpeg|png|webp|svg\+xml)[;,]/.test(x.src));
   list('moles', 3, text);
   return p;
 }

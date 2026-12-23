@@ -5,13 +5,15 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { serve } from './serve.js';
 import { checkRules } from './rules.js';
-import { GAMES } from '../js/games/index.js';
+import { gamesFor } from '../js/games/index.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const packFile = process.env.PACK || new URL('../demo-pack.json', import.meta.url).pathname;
-const { people } = JSON.parse(readFileSync(packFile));
+const pack = JSON.parse(readFileSync(packFile));
+const { people } = pack;
+const GAMES = Object.fromEntries(Object.entries(gamesFor(pack)).map(([k, g]) => [k, { ...g, rounds: g.rounds.filter((r) => r !== 'photo' || pack.photos.length) }]));
 const GUESTS = ['WWWWWWWWWWWW', 'Fenna', 'Gust', 'Hanne', 'Ibe', 'Jefke', 'Kaat', 'Lowie', 'Mia', 'Nand', 'Oona', 'Pol'];
 const TEXTS = ['Kben onderweg', 'Nee.', 'Iemand een aanhangwagen voor zondag? Ik betaal in pinten en in eeuwige dankbaarheid, maar vooral niet te laat komen', '<b>vet</b> & "citaat"', 'Tzal wel zijn', 'Ik was het niet, het was de hond, en de hond heeft ook een alibi'];
 const live = process.env.LIVE; // test a deployed copy instead, for example https://you.github.io/odd-socks/
@@ -50,7 +52,7 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   };
   const problems = [];
   await tv.goto(live || `http://localhost:${port}/?emu=1`);
-  await tv.waitForSelector('text=Kies het spelbestand');
+  await tv.waitForSelector('text=Kies een bestand');
   await shot('empty');
   await tv.setInputFiles('#pack', packFile);
   await tv.waitForSelector('text=Open een kamer');
