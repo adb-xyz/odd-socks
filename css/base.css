@@ -1,0 +1,25 @@
+@font-face { font-family: 'Bowlby One'; src: url('../vendor/fonts/bowlby-one.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('../vendor/fonts/hanken-grotesk.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  --blue: #1b2fd0;
+  --blue-lit: #2a42ee;
+  --ink: #0d1340;
+  --foam: #f3f6ff;
+  --orange: #ff6a1f;
+  --yellow: #ffd21f;
+  --mint: #2fd6a3;
+  --red: #ff3b30;
+  --display: 'Bowlby One', 'Arial Black', sans-serif;
+  --body: 'Hanken Grotesk', system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--blue); color: var(--foam); font-family: var(--body); font-weight: 600; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 4px solid var(--yellow); outline-offset: 3px; }
+h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.05; text-wrap: balance; }
+.sock { display: inline-block; line-height: 0; }
+.sock svg { width: 100%; height: auto; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
