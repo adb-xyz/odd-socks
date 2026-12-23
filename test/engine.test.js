@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SockIt, dealBouts, TIMES } from '../js/games/sockit.js';
-import { PROMPTS, FINALS, LINES } from '../js/prompts.js';
+import { PROMPTS, FINALS, LINES } from '../js/decks/sockit.js';
 
 function seeded(seed) {
   return () => {

@@ -1,11 +1,19 @@
 // The TV. It owns the room and runs the game; phones only show what it sends.
 import * as net from './net.js';
 import qrcode from '../vendor/qrcode.js';
-import { h, sizeOf } from './dom.js';
+import { h } from './dom.js';
 import { sock, SOCKS } from './sock.js';
 import { play, music, say, hush, unlock, prefs, setPref } from './sound.js';
-import { SockIt, shuffle, TIMES, MIN_PLAYERS, MAX_PLAYERS } from './games/sockit.js';
-import { PROMPTS, FINALS, LINES } from './prompts.js';
+import { shuffle } from './games/base.js';
+import { GAMES, gameOf, MIN_PLAYERS, MAX_PLAYERS } from './games/index.js';
+import { assemble } from './net-pieces.js';
+import { tv, who, button, sockOf } from './tv/kit.js';
+import sockit from './tv/sockit.js';
+import wool from './tv/wool.js';
+import moth from './tv/moth.js';
+import press from './tv/press.js';
+
+const TV = { sockit, wool, moth, press };
 
 if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches && !location.search.includes('tv')) {
   location.replace('play.html' + location.search);
@@ -20,8 +28,8 @@ const hud = document.getElementById('hud');
 const menu = document.getElementById('menu');
 
 let room = null; // network handle
-let R = null; // room state that survives a reload: { code, seats, seen, nextPid, gameNo, game }
-let game = null; // SockIt wrapping R.game
+let R = null; // room state that survives a reload: { code, seats, seen, nextPid, gameNo, pick, game }
+let game = null; // the running game, wrapping R.game
 let up = {}; // latest data from all phones
 const offSince = {};
 
@@ -57,7 +65,7 @@ function kick(pid) {
   changed();
 }
 
-function command(seat, c) {
+function command(seat, { c, g }) {
   if (c === 'sock' && !playing()) {
     const taken = new Set(R.seats.map((s) => s.sock));
     for (let i = 1; i < SOCKS.length; i++) {
@@ -65,31 +73,46 @@ function command(seat, c) {
       if (!taken.has(next)) { seat.sock = next; play('pop'); break; }
     }
   }
-  if (c === 'start' && seat === vip() && !playing()) startGame();
+  if (seat !== vip() || playing()) return;
+  if (c === 'start') startGame();
+  if (c === 'lobby') toLobby();
+  if (c === 'pick' && !game) choose(g);
 }
 
 function startGame() {
   const pids = R.seats.filter(online).map((s) => s.pid);
   if (pids.length < MIN_PLAYERS) return;
   let used = JSON.parse(localStorage.getItem(USED) || '[]');
-  const fresh = (list, need) => {
-    let left = list.filter((p) => !used.includes(p));
-    if (left.length < need) { used = used.filter((p) => !list.includes(p)); left = [...list]; }
-    return shuffle(left).slice(0, need);
+  const deal = (list, need, keyOf = (x) => x) => {
+    let fresh = list.filter((x) => !used.includes(keyOf(x)));
+    if (fresh.length < need) {
+      const keys = list.map(keyOf);
+      used = used.filter((k) => !keys.includes(k));
+      fresh = list;
+    }
+    return shuffle(fresh).slice(0, need);
   };
-  const prompts = fresh(PROMPTS, 24);
-  const finals = fresh(FINALS, 1);
+  const { Engine, deck } = GAMES[R.pick];
+  const cards = deck(deal);
   localStorage.setItem(USED, JSON.stringify(used));
   R.gameNo++;
-  game = SockIt.create({ id: 'g' + R.gameNo, pids, prompts, finals, lines: shuffle(LINES), now: net.now() });
+  game = Engine.create({ id: 'g' + R.gameNo, pids, ...cards, now: net.now() });
   R.game = game.s;
   changed();
 }
 
 /** Prompts that were played stay out of the deck until it runs dry. */
 function markUsed(prompts) {
+  if (!prompts.length) return;
   const used = JSON.parse(localStorage.getItem(USED) || '[]');
   localStorage.setItem(USED, JSON.stringify([...new Set([...used, ...prompts])]));
+}
+
+function choose(kind) {
+  if (!Object.hasOwn(GAMES, kind) || kind === R.pick) return;
+  R.pick = kind;
+  play('pop');
+  changed();
 }
 
 function toLobby() {
@@ -107,13 +130,13 @@ function sync() {
       if (n && n !== R.seen[uid]) { R.seen[uid] = n; join(uid, name); }
     }
     const seat = R.seats.find((s) => s.uid === uid);
-    for (const [key, json] of Object.entries(data.acts || {})) {
+    for (const [key, { json, parts }] of Object.entries(assemble(data.acts))) {
       const value = parse(json);
       if (seat && value) {
-        if (key.startsWith('cmd-')) command(seat, value.c);
+        if (key.startsWith('cmd-')) command(seat, value);
         else if (game?.act(seat.pid, key, value)) play('pop');
       }
-      room.clearAct(uid, key);
+      room.clearAct(uid, parts);
     }
   }
   changed();
@@ -129,16 +152,19 @@ function onPhones(data) {
 }
 
 function changed() {
-  if (game?.s.phase === 'write') markUsed(game.s.bouts.map((b) => b.prompt));
+  if (game) markUsed(game.played());
   save();
   render();
   for (const seat of R.seats) {
     let view;
     const boss = seat === vip();
-    if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS };
+    if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS, pick: R.pick, games: Object.entries(GAMES).map(([id, { title, blurb }]) => ({ id, title, blurb })) };
     else if (!game.s.pids.includes(seat.pid)) view = { k: 'wait', title: 'You are in!', sub: playing() ? 'This game is already running, so you join the next one.' : 'The next game starts soon.' };
     else view = { ...game.viewFor(seat.pid), ...(game.s.phase === 'podium' && { vip: boss }) };
-    room.send(seat.uid, { ...view, me: { name: seat.name, sock: seat.sock } });
+    const { holes = 0, ...rest } = view;
+    // The game talks about players by id; phones need a name and a face.
+    if (rest.options) rest.options = rest.options.map((o) => (o.pid ? { i: o.i, t: who(o.pid).name, sock: who(o.pid).sock } : o));
+    room.send(seat.uid, { ...rest, me: { name: seat.name, sock: seat.sock, holes } });
   }
 }
 
@@ -155,33 +181,35 @@ setInterval(() => {
 /* ---------- Drawing ---------- */
 
 let drawn = '';
-let onUpdate = null;
 const known = new Set();
-const who = (pid) => seatOf(pid) || { name: 'Lost sock', sock: 11 };
+Object.assign(tv, { seatOf, online: (seat) => Boolean(seat && online(seat)), now: net.now });
 
 function scene(key, build) {
   if (key !== drawn) {
     drawn = key;
-    onUpdate = null;
+    tv.onUpdate = null;
     stage.replaceChildren(build());
   }
-  onUpdate?.();
+  tv.onUpdate?.();
 }
 
 function render() {
   if (!room) return scene('title', titleScene);
   drawHud();
-  if (!game) { music(true); return scene('lobby', lobbyScene); }
-  const { phase, round, bi, id } = game.s;
-  music(phase === 'write' || phase === 'medals');
-  if (phase === 'show' || phase === 'vote' || phase === 'result') return scene(`${id}-${round}-bout-${bi}`, boutScene);
-  const scenes = { intro: introScene, write: writeScene, scores: scoreScene, medals: finalScene, medalResult: finalScene, podium: podiumScene };
-  scene(game.sceneKey, scenes[phase]);
+  tv.game = game;
+  const kind = game ? game.s.kind || 'sockit' : 'lobby';
+  document.body.dataset.game = kind;
+  if (!game) { music('lobby'); return scene('lobby', lobbyScene); }
+  const { phase } = game.s;
+  music(TV[kind].tune(phase) || null);
+  if (phase === 'scores') return scene(game.sceneKey, scoreScene);
+  if (phase === 'podium') return scene(game.sceneKey, podiumScene);
+  return scene(...TV[kind].scene(game.s));
 }
 
 let lastTick = null;
 function update() {
-  onUpdate?.();
+  tv.onUpdate?.();
   const { until, paused } = game.s;
   const left = paused ?? (until == null ? null : until - net.now());
   const secs = left == null ? null : Math.max(0, Math.ceil(left / 1000));
@@ -204,8 +232,6 @@ function drawHud() {
     h('button', { type: 'button', onclick: openMenu }, 'Menu'),
   );
 }
-
-const button = (label, onclick, cls = 'btn') => h('button.' + cls, { type: 'button', onclick }, label);
 
 function titleScene() {
   const saved = parse(localStorage.getItem(SAVE));
@@ -242,9 +268,10 @@ async function openRoom(saved) {
   if (room) R = saved;
   else {
     room = await net.openRoom();
-    R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, game: null };
+    R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, pick: 'sockit', game: null };
   }
-  game = R.game ? new SockIt(R.game) : null;
+  R.pick ??= 'sockit';
+  game = R.game ? gameOf(R.game) : null;
   // Read every phone's status once before the clock runs, so nobody looks gone.
   room.listen(onPhones);
   room.presence((on) => toast(on ? null : 'Connection lost. Reconnecting...'));
@@ -267,12 +294,14 @@ function lobbyScene() {
   const typed = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
   const lines = h('div.lines');
   const go = h('div.go');
+  const menuCards = h('div.games', { role: 'group', 'aria-label': 'Choose a game' }, Object.entries(GAMES).map(([id, { title, blurb }]) => h('button.game', { type: 'button', 'data-id': id, onclick: () => choose(id) }, h('b', null, title), h('span', null, blurb))));
   const el = h('section.scene.lobby', { 'data-join': url.href },
     h('div.ticket', null, code, h('p.how', null, 'Scan to join, or go to ', h('b', null, typed), ' with code'), h('p.code', null, R.code)),
-    h('div', { style: { display: 'flex', 'flex-direction': 'column', 'justify-content': 'center' } }, lines, go));
+    h('div', { style: { display: 'flex', 'flex-direction': 'column', 'justify-content': 'center' } }, lines, menuCards, go));
 
   let last = '';
-  onUpdate = () => {
+  tv.onUpdate = () => {
+    for (const card of menuCards.children) card.setAttribute('aria-pressed', String(card.dataset.id === R.pick));
     const now = JSON.stringify(R.seats.map((s) => [s.pid, s.name, s.sock, online(s)]));
     if (now === last) return;
     last = now;
@@ -297,129 +326,11 @@ function lobbyScene() {
   return el;
 }
 
-function introScene() {
-  const { round } = game.s;
-  const text = {
-    1: ['Sock It To \'Em', 'You get two silly prompts. Somebody else gets the same ones. The room votes for the funniest answer.'],
-    2: ['Double load', 'Same again with new prompts, and every point counts twice.'],
-    3: ['Last sock standing', 'One prompt for everybody. Hand out gold, silver and bronze.'],
-  }[round];
-  play('round');
-  say(`${text[0]}. ${text[1]}`);
-  return h('section.scene.intro', null, h('div.burst', null, h('h1', null, text[0]), h('p', null, text[1])));
-}
-
-function writeScene() {
-  const final = game.isFinal;
-  const drum = h('div.drum');
-  const crew = h('div.crew');
-  if (final) say(game.bout.prompt);
-  let last = '';
-  onUpdate = () => {
-    const busy = game.waitingFor();
-    const now = JSON.stringify([busy, R.seats.map(online)]);
-    if (now === last) return;
-    last = now;
-    drum.replaceChildren(...busy.map((p, i) => {
-      const el = sock(who(p).sock);
-      el.style.setProperty('--a', `${(360 / busy.length) * i}deg`);
-      el.style.setProperty('--r', busy.length === 1 ? '0' : `${i % 2 && busy.length > 6 ? -5.5 : -10}rem`);
-      return el;
-    }));
-    crew.replaceChildren(...game.s.pids.filter((p) => !game.s.out[p]).map((p) => {
-      const s = seatOf(p);
-      return h('div' + (!busy.includes(p) ? '.done' : s && online(s) ? '' : '.off'), null, who(p).name);
-    }));
-  };
-  return h('section.scene.wash', null,
-    h('div.machine', null, h('div.panel', null, h('div.knob'), h('div.clock', { role: 'timer' })), h('div.door', null, drum)),
-    h('div', null,
-      final ? h('h1.prompt', null, game.bout.prompt) : h('h1', null, 'Write something funny'),
-      h('p.sub', null, final ? 'Everybody answers this one, on your phone.' : 'Your two prompts are on your phone. Stuck? Borrow a line from the house for half the points.'),
-      crew));
-}
-
-const corners = (n) => 'div.corners' + (n > 2 ? '.three' : '');
-function byline(pid, points, extra) {
-  const w = who(pid);
-  return h('div.by', null, sock(w.sock), h('div.tag', null, h('span.name', null, w.name), h('span.pts', null, `+${points}`), extra));
-}
-
-function boutScene() {
-  const bout = game.bout;
-  const live = game.live();
-  const cards = live.map((p) => h('div.corner.hide', null, h('div.said.' + sizeOf(bout.answers[p].t), null, bout.answers[p].t)));
-  const hint = h('span');
-  const clock = h('span.clock', { role: 'timer' });
-  const total = TIMES.showPrompt + TIMES.showAnswer * live.length;
-  let shown = 0;
-  let finished = false;
-  if (game.s.phase === 'show') say(bout.prompt);
-  onUpdate = () => {
-    const { phase, until, paused, bi, bouts } = game.s;
-    const elapsed = total - (paused ?? until - net.now());
-    const target = phase === 'show' ? Math.min(live.length, Math.floor((elapsed - TIMES.showPrompt) / TIMES.showAnswer) + 1) : live.length;
-    while (shown < target) {
-      cards[shown].classList.remove('hide');
-      cards[shown].classList.add('reveal');
-      if (phase === 'show') play('slap');
-      shown++;
-    }
-    clock.style.visibility = phase === 'vote' ? 'visible' : 'hidden';
-    if (phase === 'show') hint.textContent = `Bout ${bi + 1} of ${bouts.length}`;
-    if (phase === 'vote') {
-      const n = game.waitingFor().length;
-      hint.textContent = `Vote on your phone! ${n} to go.`;
-    }
-    if (phase === 'result' && !finished) {
-      finished = true;
-      const { points, voters, sweep, walkover } = bout.result;
-      const top = Math.max(...live.map((p) => voters[p].length));
-      hint.textContent = walkover ? 'No competition, so half the points.' : top === 0 ? 'Nobody voted. Tough laundromat.' : '';
-      live.forEach((p, i) => {
-        const won = walkover || (top > 0 && voters[p].length === top);
-        cards[i].classList.add(won ? 'won' : 'lost');
-        cards[i].append(
-          h('div.fans', { 'aria-label': `${voters[p].length} votes` }, voters[p].map((v, j) => { const el = sock(who(v).sock); el.style.setProperty('--d', `${j * 0.08}s`); return el; })),
-          byline(p, points[p]),
-          bout.answers[p].borrowed ? h('div.note', null, 'Borrowed line, half points') : '',
-          sweep === p ? h('div.stamp', null, 'Clean sweep!') : '');
-      });
-      play(sweep ? 'sweep' : 'score');
-    }
-  };
-  return h('section.scene.bout', null, h('div.label', null, h('h2', null, bout.prompt)), h(corners(live.length), null, cards), h('div.foot', null, hint, clock));
-}
-
-function finalScene() {
-  const bout = game.bout;
-  const live = game.live();
-  const done = game.s.phase === 'medalResult';
-  const result = bout.result;
-  const best = done ? Math.max(...Object.values(result.points)) : 0;
-  const hint = h('span');
-  if (done) play('sweep'); else play('round');
-  onUpdate = () => {
-    hint.textContent = done ? '' : `Pick your top ${Math.min(3, live.length - 1)} on your phone. ${game.waitingFor().length} to go.`;
-  };
-  const colors = ['#ffc400', '#d5dcef', '#d98a4b'];
-  const few = live.length <= 6;
-  return h('section.scene.bout.last', null,
-    h('div.label', null, h('h2', null, bout.prompt)),
-    h('div.rack' + (few ? '.few' : ''), { style: { '--cols': live.length <= 4 ? 2 : few ? 3 : 4 } }, live.map((p) => {
-      const { t } = bout.answers[p];
-      return h('div.corner' + (done && best && result.points[p] === best ? '.won' : ''), null,
-        h('div.said.' + sizeOf(t), null, t),
-        done && byline(p, result.points[p], h('div.medals', null, result.medals[p].map((n, i) => n > 0 && h('span.medal', { style: { '--m': colors[i] } }, `${n}`)))));
-    })),
-    h('div.foot', null, hint, done ? '' : h('span.clock', { role: 'timer' })));
-}
-
 function table(cols) {
   const ranks = game.ranking();
   const rows = Math.ceil(ranks.length / cols);
   return h('div.table', { style: { '--cols': cols, '--rows': rows } }, ranks.map(({ pid, score, rank }, i) => h('div' + (rank === 1 && score > 0 ? '.first' : ''), { style: { '--d': `${i * 0.08}s` } },
-    h('span.rank', null, `${rank}`), sock(who(pid).sock), h('span', null, who(pid).name),
+    h('span.rank', null, `${rank}`), sockOf(pid), h('span', null, who(pid).name),
     h('span.plus', null, game.s.gained[pid] && game.s.phase === 'scores' ? `+${game.s.gained[pid]}` : ''), h('span.pts', null, `${score}`))));
 }
 
@@ -437,7 +348,7 @@ function podiumScene() {
   say(draw ? `It is a tie between ${names.join(' and ')}!` : `${names[0]} wins!`);
   const again = button('Play again', startGame);
   return h('section.scene.podium', null,
-    h('div.champ', null, sock(who(top[0].pid).sock), h('h1' + (draw ? '.many' : ''), null, draw ? names.slice(0, 3).join(' & ') : names[0]), h('p', null, draw ? 'share the top drawer' : 'gets the top drawer')),
+    h('div.champ', null, sock(who(top[0].pid).sock, 'sock', Math.min(2, game.s.holes?.[top[0].pid] || 0)), h('h1' + (draw ? '.many' : ''), null, draw ? names.slice(0, 3).join(' & ') : names[0]), h('p', null, draw ? 'share the top drawer' : 'gets the top drawer')),
     h('div', null, table(1), h('div.row', null, again, button('Back to lobby', toLobby, 'btn.alt'))),
     ...Array.from({ length: 12 }, (_, i) => h('i.bubble', { 'aria-hidden': 'true', style: { '--x': `${(i * 37) % 100}%`, '--s': `${2 + (i * 7) % 5}rem`, '--t': `${5 + (i % 5)}s`, '--d': `${-i * 0.9}s` } })));
 }
@@ -455,7 +366,7 @@ function openMenu() {
       item(prefs.sound ? 'Turn sound off' : 'Turn sound on', () => setPref('sound', !prefs.sound)),
       item(prefs.voice ? 'Turn narrator off' : 'Turn narrator on', () => setPref('voice', !prefs.voice)),
       item('Full screen (F)', fullscreen),
-      game && item('End this game, back to lobby', toLobby),
+      game && item(live ? 'End this game, back to lobby' : 'Back to lobby', toLobby),
       item('Close this room', () => { room.close(); localStorage.removeItem(SAVE); location.reload(); })),
     R.seats.length ? h('h3', null, 'Remove a player') : '',
     h('div.kick', null, R.seats.map((s) => item(s.name, () => kick(s.pid)))),

@@ -6,6 +6,7 @@
 // rooms/CODE/down/UID        the screen that phone should show, as a JSON string
 import * as fb from '../vendor/firebase.js';
 import { firebaseConfig } from '../config.js';
+import { PIECE } from './net-pieces.js';
 
 const params = new URLSearchParams(location.search);
 const emulated = ['localhost', '127.0.0.1'].includes(location.hostname) && params.has('emu');
@@ -84,7 +85,7 @@ function hostRoom(code) {
       sent.set(to, json);
       quiet(fb.set(at(code, 'down', to), json));
     },
-    clearAct: (from, key) => quiet(fb.remove(at(code, 'up', from, 'acts', key))),
+    clearAct: (from, parts) => quiet(fb.update(at(code, 'up', from, 'acts'), Object.fromEntries(parts.map((k) => [k, null])))),
     close: () => quiet(fb.remove(at(code))),
   };
 }
@@ -100,6 +101,14 @@ export async function enterRoom(code) {
     onTv: (cb) => fb.onValue(at(code, 'meta', 'tv'), (s) => cb(s.val())),
     presence: (cb) => keepPresence(at(code, 'up', uid, 'on'), cb),
     hello: (name) => fb.set(at(code, 'up', uid, 'hello'), JSON.stringify({ name, n: Date.now() })),
-    act: (key, value) => fb.set(at(code, 'up', uid, 'acts', key), JSON.stringify(value)),
+    act(key, value) {
+      const json = JSON.stringify(value);
+      if (json.length <= PIECE) return fb.set(at(code, 'up', uid, 'acts', key), json);
+      // The rules cap one value at 600 characters, so a drawing goes up in pieces, all at once.
+      const count = Math.ceil(json.length / PIECE);
+      const pieces = {};
+      for (let i = 0; i < count; i++) pieces[`${key}~${i}~${count}`] = json.slice(i * PIECE, (i + 1) * PIECE);
+      return fb.update(at(code, 'up', uid, 'acts'), pieces);
+    },
   };
 }

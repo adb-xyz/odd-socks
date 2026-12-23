@@ -48,7 +48,9 @@ export const SOCKS = [
 ];
 
 let serial = 0;
-export function sock(index, className = 'sock') {
+const BITES = ['M36 96l9-7 9 5 3 10-9 8-11-4z', 'M66 112l10-5 9 6-2 10-11 4-8-6z', 'M66 28l9-3 6 7-4 9-10-1-4-6z'];
+/** holes: 0 to 3, eaten by the moth. */
+export function sock(index, className = 'sock', holes = 0) {
   const [name, base, trim, pattern, eye, mouth] = SOCKS[index % SOCKS.length];
   const id = 'sock' + serial++;
   const wrap = document.createElement('span');
@@ -57,6 +59,20 @@ export function sock(index, className = 'sock') {
   wrap.innerHTML = `<svg viewBox="0 0 126 162" role="img" aria-label="${name} sock"><defs><clipPath id="${id}"><path d="${LEG}"/></clipPath></defs>
     <path d="${LEG}" fill="${base}"/><g clip-path="url(#${id})">${pattern}<circle cx="31" cy="134" r="22" fill="${trim}"/><circle cx="114" cy="132" r="24" fill="${trim}"/></g>
     <path d="${LEG}" fill="none" stroke="#0d1340" stroke-width="5" stroke-linejoin="round"/>
-    <rect x="24" y="5" width="60" height="20" rx="7" fill="${trim}" stroke="#0d1340" stroke-width="5"/>${eyes[eye]}${mouths[mouth]}</svg>`;
+    <rect x="24" y="5" width="60" height="20" rx="7" fill="${trim}" stroke="#0d1340" stroke-width="5"/>${eyes[eye]}${mouths[mouth]}${BITES.slice(0, holes).map((d) => `<path d="${d}" fill="#0d1340" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/>`).join('')}</svg>`;
+  return wrap;
+}
+
+/** The moth, also worn by players who got eaten. */
+export function mothFace(className = 'sock moth') {
+  const wrap = document.createElement('span');
+  wrap.className = className;
+  wrap.innerHTML = `<svg viewBox="0 0 200 150" role="img" aria-label="Moth"><g stroke="#0d1340" stroke-width="5" stroke-linejoin="round">
+    <g class="wing"><path d="M96 62C70 10 20 6 8 30c-10 22 10 52 40 54-22 6-26 34-8 46 20 12 48-14 56-44z" fill="#d9c7a3"/><circle cx="42" cy="46" r="11" fill="#ff6a1f"/></g>
+    <g class="wing r"><path d="M104 62c26-52 76-56 88-32 10 22-10 52-40 54 22 6 26 34 8 46-20 12-48-14-56-44z" fill="#d9c7a3"/><circle cx="158" cy="46" r="11" fill="#ff6a1f"/></g>
+    <path d="M92 40C84 22 74 14 62 12M108 40c8-18 18-26 30-28" fill="none" stroke-linecap="round"/>
+    <rect x="82" y="38" width="36" height="92" rx="18" fill="#8a6d4b"/></g>
+    <circle cx="91" cy="58" r="9" fill="#fff"/><circle cx="109" cy="58" r="9" fill="#fff"/><circle cx="93" cy="60" r="4" fill="#0d1340"/><circle cx="107" cy="60" r="4" fill="#0d1340"/>
+    <path d="M90 76l5 8 5-8 5 8 5-8" fill="none" stroke="#0d1340" stroke-width="4" stroke-linejoin="round"/></svg>`;
   return wrap;
 }

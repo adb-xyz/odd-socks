@@ -62,27 +62,43 @@ const SFX = {
   score: (t) => [523, 659, 784].forEach((f, i) => tone(f, t + i * 0.09, 0.22)),
   sweep: (t) => { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.35, { type: 'square', gain: 0.16 })); noise(t + 0.4, 0.6, { freq: 6000, gain: 0.3 }); },
   round: (t) => [196, 262, 330, 392].forEach((f, i) => tone(f, t + i * 0.13, 0.4, { type: 'sawtooth', gain: 0.16 })),
+  bite: (t) => { noise(t, 0.25, { gain: 0.5, freq: 2500 }); tone(220, t, 0.35, { type: 'sawtooth', to: 55, gain: 0.3 }); },
+  flutter: (t) => { for (let i = 0; i < 9; i++) noise(t + i * 0.06, 0.04, { gain: 0.35, freq: 500 + (i % 2) * 500 }); },
+  dark: (t) => [220, 208, 196, 147].forEach((f, i) => tone(f, t + i * 0.22, 0.5, { type: 'triangle', gain: 0.4 })),
+  till: (t) => { tone(1568, t, 0.1, { type: 'square', gain: 0.1 }); tone(2093, t + 0.1, 0.4, { type: 'square', gain: 0.12 }); },
+  thump: (t) => { tone(90, t, 0.18, { to: 40, gain: 0.9 }); noise(t + 0.02, 0.1, { gain: 0.3, freq: 400 }); },
   win: (t) => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.14, 0.4, { type: 'square', gain: 0.16 })),
 };
 export function play(name) {
   if (ctx?.state === 'running' && prefs.sound) SFX[name]?.(ctx.currentTime + 0.01);
 }
 
-// A small walking bass with a washing-machine shuffle.
-const BASS = [98, 123, 147, 165, 175, 165, 147, 123, 131, 165, 196, 220, 233, 220, 196, 165];
-export function music(on) {
-  if (!on) { clearInterval(musicTimer); musicTimer = null; return; }
-  if (!ctx || musicTimer) return;
+// One small loop per game, all built from the same bass-and-shaker machine.
+const TUNES = {
+  lobby: { pace: 0.2, hat: 1, bass: [98, 123, 147, 165, 175, 165, 147, 123, 131, 165, 196, 220, 233, 220, 196, 165] },
+  sockit: { pace: 0.2, hat: 1, bass: [98, 123, 147, 165, 175, 165, 147, 123, 131, 165, 196, 220, 233, 220, 196, 165] },
+  wool: { pace: 0.24, hat: 0.5, bass: [131, 0, 196, 0, 165, 0, 196, 0, 147, 0, 220, 0, 175, 0, 196, 0] },
+  moth: { pace: 0.3, hat: 0.35, bass: [73, 0, 0, 78, 73, 0, 0, 0, 69, 0, 0, 73, 69, 0, 87, 0] },
+  press: { pace: 0.15, hat: 1.2, bass: [110, 110, 220, 110, 131, 131, 262, 131, 147, 147, 294, 147, 131, 131, 262, 165] },
+};
+let tuneName = null;
+export function music(name) {
+  if (name === tuneName && (musicTimer || !name)) return;
+  clearInterval(musicTimer);
+  musicTimer = null;
+  tuneName = name;
+  if (!ctx || !name) return;
+  const { pace, hat, bass } = TUNES[name];
   let step = 0;
   let next = ctx.currentTime + 0.1;
   musicTimer = setInterval(() => {
     if (next < ctx.currentTime) next = ctx.currentTime + 0.05; // tab was asleep
     while (next < ctx.currentTime + 0.3) {
-      const swing = step % 2 ? 0.05 : 0;
-      if (step % 2 === 0) tone(BASS[(step / 2) % 16], next, 0.3, { gain: 0.8, out: musicGain });
-      noise(next + swing, 0.05, { gain: step % 4 === 2 ? 0.7 : 0.25, freq: 7000, type: 'highpass', out: musicGain });
+      const note = bass[(step / 2) % 16];
+      if (step % 2 === 0 && note) tone(note, next, pace * 1.5, { gain: 0.8, out: musicGain });
+      noise(next + (step % 2 ? pace / 4 : 0), 0.05, { gain: hat * (step % 4 === 2 ? 0.7 : 0.25), freq: 7000, type: 'highpass', out: musicGain });
       step++;
-      next += 0.2;
+      next += pace;
     }
   }, 100);
 }

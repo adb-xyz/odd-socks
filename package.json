@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "vendor": "esbuild tools/firebase-entry.js --bundle --minify --format=esm --outfile=vendor/firebase.js && cp node_modules/qrcode-generator/dist/qrcode.mjs vendor/qrcode.js",
-    "test": "node --test test/engine.test.js",
+    "test": "node --test test/engine.test.js test/games.test.js",
     "emulators": "firebase emulators:start --only auth,database --project demo-odd-socks",
     "test:e2e": "firebase emulators:exec --only auth,database --project demo-odd-socks \"node test/e2e.js\""
   },
