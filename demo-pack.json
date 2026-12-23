@@ -1,0 +1,341 @@
+{
+ "format": "fagots-pack",
+ "name": "Voorbeeldgroep",
+ "people": [
+  {
+   "id": "bram",
+   "name": "Bram"
+  },
+  {
+   "id": "lotte",
+   "name": "Lotte"
+  },
+  {
+   "id": "sus",
+   "name": "Sus"
+  },
+  {
+   "id": "nand",
+   "name": "Nand"
+  },
+  {
+   "id": "mira",
+   "name": "Mira"
+  },
+  {
+   "id": "wout",
+   "name": "Wout"
+  }
+ ],
+ "quotes": [
+  {
+   "by": "bram",
+   "text": "Ik ben er binnen vijf minuten, moet enkel nog douchen",
+   "year": 2019
+  },
+  {
+   "by": "lotte",
+   "text": "Wie heeft mijn frietketel?",
+   "year": 2020
+  },
+  {
+   "by": "sus",
+   "text": "Ik drink vandaag niks. Buiten bier dan.",
+   "year": 2021
+  },
+  {
+   "by": "nand",
+   "text": "De gps zei links, ik voelde rechts",
+   "year": 2022
+  },
+  {
+   "by": "mira",
+   "text": "Sorry, ik sliep. Al twee dagen.",
+   "year": 2023
+  },
+  {
+   "by": "wout",
+   "text": "Kan iemand mijn kat uitleggen dat het zondag is",
+   "year": 2024
+  },
+  {
+   "by": "bram",
+   "text": "Ik heb een plan en een aanhangwagen",
+   "year": 2019
+  },
+  {
+   "by": "lotte",
+   "text": "Mijn fiets staat nog in Gent, ikzelf niet",
+   "year": 2020
+  },
+  {
+   "by": "sus",
+   "text": "Niemand raakt de kaas aan",
+   "year": 2021
+  },
+  {
+   "by": "nand",
+   "text": "Ik kom, maar ik ben er niet",
+   "year": 2022
+  },
+  {
+   "by": "mira",
+   "text": "Dat was geen deur, zo blijkt",
+   "year": 2023
+  },
+  {
+   "by": "wout",
+   "text": "Wie rijdt? Ik alleszins niet meer",
+   "year": 2024
+  },
+  {
+   "by": "bram",
+   "text": "Ik ben niet verloren, ik ben vroeg",
+   "year": 2019
+  },
+  {
+   "by": "lotte",
+   "text": "Volgende keer lezen we de handleiding",
+   "year": 2020
+  }
+ ],
+ "jokes": [
+  {
+   "by": "bram",
+   "text": "____ bakt pannenkoeken op gevoel. Het gevoel is spijt."
+  },
+  {
+   "by": "lotte",
+   "text": "____ parkeert zoals een ander bowlt."
+  },
+  {
+   "by": "sus",
+   "text": "____ heeft een moestuin. De slakken zijn content."
+  },
+  {
+   "by": "nand",
+   "text": "____ komt altijd op tijd voor het dessert."
+  },
+  {
+   "by": "mira",
+   "text": "____ zingt in de auto. De auto is verkocht."
+  },
+  {
+   "by": "wout",
+   "text": "____ leest de kleine lettertjes hardop voor."
+  },
+  {
+   "by": "bram",
+   "text": "____ heeft drie sleutels en geen enkel slot."
+  },
+  {
+   "by": "lotte",
+   "text": "____ kampeert graag, tot het donker wordt."
+  },
+  {
+   "by": "sus",
+   "text": "____ wint nooit, maar telt wel de punten."
+  },
+  {
+   "by": "nand",
+   "text": "____ belt aan met de elleboog."
+  },
+  {
+   "by": "mira",
+   "text": "____ noemt een boterham een project."
+  },
+  {
+   "by": "wout",
+   "text": "____ heeft de wifi een naam en een verjaardag gegeven."
+  }
+ ],
+ "fakes": [
+  {
+   "by": "bram",
+   "ask": "Op de vraag wie de barbecue aansteekt",
+   "real": "Ik heb een brandverzekering, dus ik"
+  },
+  {
+   "by": "lotte",
+   "ask": "Na een verloren potje kaarten",
+   "real": "De kaarten waren nat"
+  },
+  {
+   "by": "sus",
+   "ask": "Te laat op een trouwfeest",
+   "real": "Zeg dat ik de taart ben"
+  },
+  {
+   "by": "nand",
+   "ask": "Over de nieuwe zetel",
+   "real": "Hij past niet binnen maar hij zit goed"
+  },
+  {
+   "by": "mira",
+   "ask": "Bij het splitsen van de rekening",
+   "real": "Ik had enkel de olijf"
+  },
+  {
+   "by": "wout",
+   "ask": "Na een nacht in de tent",
+   "real": "Er was een egel en hij snurkte"
+  },
+  {
+   "by": "bram",
+   "ask": "Over het weer",
+   "real": "Het regent hier horizontaal"
+  },
+  {
+   "by": "lotte",
+   "ask": "Op zoek naar een ladder",
+   "real": "Of een heel grote vriend"
+  },
+  {
+   "by": "sus",
+   "ask": "Over de verhuis",
+   "real": "De frigo is al boven, de rest is van Wout"
+  },
+  {
+   "by": "nand",
+   "ask": "Na het joggen",
+   "real": "Ik ben ingehaald door een kinderwagen"
+  },
+  {
+   "by": "mira",
+   "ask": "Over het eten",
+   "real": "Het moest zwart zijn"
+  },
+  {
+   "by": "wout",
+   "ask": "Bij een lekkende kraan",
+   "real": "We noemen het nu een fontein"
+  },
+  {
+   "by": "bram",
+   "ask": "Over een cadeau",
+   "real": "Het leeft nog, dus geef het snel"
+  },
+  {
+   "by": "lotte",
+   "ask": "Op restaurant",
+   "real": "De ober kent mij en dat helpt niet"
+  },
+  {
+   "by": "sus",
+   "ask": "Over vakantieplannen",
+   "real": "Alles behalve water, bergen of mensen"
+  },
+  {
+   "by": "nand",
+   "ask": "Na een quiz",
+   "real": "We waren eerste langs achter"
+  }
+ ],
+ "scenes": [
+  "{naam} laat weten dat het iets later wordt",
+  "{naam} vraagt hulp bij een verhuis"
+ ],
+ "crimes": [
+  {
+   "by": "*",
+   "text": "Heeft de laatste friet gepakt zonder te vragen"
+  },
+  {
+   "by": "*",
+   "text": "Zette een wekker en liet hem een uur afgaan"
+  },
+  {
+   "by": "*",
+   "text": "Zei ‘ik betaal volgende keer’ in 2017"
+  },
+  {
+   "by": "bram",
+   "text": "Leende een boormachine en gaf een doos terug"
+  },
+  {
+   "by": "lotte",
+   "text": "Won een spel dat nog niet begonnen was"
+  },
+  {
+   "by": "sus",
+   "text": "Gaf de plant van de buren cola"
+  },
+  {
+   "by": "nand",
+   "text": "Verklapte het einde van een film in de rij"
+  },
+  {
+   "by": "mira",
+   "text": "Bracht een hond mee die van niemand is"
+  },
+  {
+   "by": "wout",
+   "text": "Noemde de moeder van Sus ‘maat’"
+  },
+  {
+   "by": "bram",
+   "text": "Stuurde dertien spraakberichten na elkaar"
+  },
+  {
+   "by": "lotte",
+   "text": "Schreef de regels van een bordspel zelf"
+  },
+  {
+   "by": "sus",
+   "text": "Deed alsof de bel stuk was"
+  },
+  {
+   "by": "nand",
+   "text": "Kwam verkleed naar een gewoon feestje"
+  },
+  {
+   "by": "mira",
+   "text": "Verstopte de afstandsbediening uit principe"
+  },
+  {
+   "by": "wout",
+   "text": "At soep met een vork en hield vol"
+  }
+ ],
+ "counts": [
+  {
+   "q": "Hoe vaak stuurde Sus ‘onderweg’?",
+   "a": 212,
+   "unit": "keer",
+   "note": "Vanuit bed, meestal."
+  },
+  {
+   "q": "Hoeveel foto's van brood staan er in de chat?",
+   "a": 47,
+   "unit": "foto's"
+  },
+  {
+   "q": "Hoeveel dagen duurde de langste stilte?",
+   "a": 9,
+   "unit": "dagen",
+   "note": "Iedereen was kwaad om een vierkant bord."
+  }
+ ],
+ "photos": [
+  {
+   "id": "demo1",
+   "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%232f7d6b%22%2F%3E%3Ccircle%20cx%3D%22400%22%20cy%3D%22280%22%20r%3D%22150%22%20fill%3D%22%23ffd25a%22%2F%3E%3Cpath%20d%3D%22M340%20260h20M440%20260h20M330%20340q70%2060%20140%200%22%20stroke%3D%22%23222%22%20stroke-width%3D%2216%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E",
+   "alt": "Tekening uit het voorbeeld"
+  },
+  {
+   "id": "demo2",
+   "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%23b5452c%22%2F%3E%3Cpath%20d%3D%22M150%20450L400%20120L650%20450Z%22%20fill%3D%22%23fff6df%22%2F%3E%3Crect%20x%3D%22360%22%20y%3D%22330%22%20width%3D%2280%22%20height%3D%22120%22%2F%3E%3C%2Fsvg%3E",
+   "alt": "Tekening uit het voorbeeld"
+  },
+  {
+   "id": "demo3",
+   "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20800%20600%22%3E%3Crect%20width%3D%22800%22%20height%3D%22600%22%20fill%3D%22%233b5ba5%22%2F%3E%3Cellipse%20cx%3D%22400%22%20cy%3D%22380%22%20rx%3D%22250%22%20ry%3D%2290%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M320%20340q-40-90%200-160M400%20340q-40-90%200-160M480%20340q-40-90%200-160%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2218%22%20fill%3D%22none%22%2F%3E%3C%2Fsvg%3E",
+   "alt": "Tekening uit het voorbeeld"
+  }
+ ],
+ "moles": [
+  "Wat staat er in de voicemail van deze persoon?",
+  "Het laatste bericht voor de batterij leeg was",
+  "Een recensie over het eigen verjaardagsfeest"
+ ]
+}

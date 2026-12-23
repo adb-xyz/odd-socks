@@ -1,50 +1,66 @@
-# Odd Socks
+# Les Fagots Jackbox
 
-A party game for 4 to 12 players. One big screen, everybody's phones. Players scan a QR code to join, from the same sofa or from another country (share the TV over a video call).
+Een partygame voor 3 tot 12 vrienden met een groepschat. Eén groot scherm, ieders gsm. De spelers scannen een QR-code en spelen met hun eigen citaten, foto's en gewoontes.
 
-## The games
+## De rondes
 
-- **Sock It To 'Em**: funny answers, head to head. Two rounds of duels (three-way from 9 players up), then one prompt for everybody.
-- **Pull the Wool**: fill the gap in a strange fact with a lie, then find the truth among everybody's lies. Bet your other sock if you are sure. It ends with six quick rounds of "true or wool".
-- **The Moth Hour**: a quiz in the dark. Wrong answers put holes in your sock, and after three holes you become a moth who hunts the others. With hiding in drawers, stopping the drum and spotting the missing sock.
-- **Press Gang**: every T-shirt passes through three pairs of hands. One draws for a client, one adds a colour without knowing the client, one writes the slogan. Then everybody goes shopping.
+- **Wie zei het?** Echte berichten uit de chat. Wie stuurde het? Snel zijn loont.
+- **Echt of nep** Je vervalst twee berichten van een vriend. Daarna zoekt iedereen het echte ertussenuit.
+- **Over wie gaat het?** Moppen waarin één naam is weggelaten.
+- **In character** Je krijgt in het geheim een naam en schrijft een bericht zoals die persoon. De rest raadt wie je nadoet.
+- **Hoeveel keer?** Cijfers uit de chat. Wie zit het dichtst?
+- **De rechtbank** Iedereen wordt beschuldigd en schrijft een verdediging. De groep oordeelt.
+- **Onderschrift** Eén foto, ieder een tekst eronder.
+- **De mol** Iedereen doet dezelfde persoon na, behalve één iemand die dat zelf niet weet.
 
-A game takes roughly 10 to 15 minutes.
+**De grote show** speelt ze alle acht (zo'n 25 minuten), **Nog rap eentje** speelt er vier. Je kan ze ook apart kiezen.
 
-## Play
+## Spelen
 
-1. Open the site on the TV or laptop and press **Open a new room**.
-2. Everybody scans the QR code, or opens the site on a phone and types the four letters.
-3. Pick a game and press **Start**, on the TV or on the phone of whoever joined first.
+1. Open de site op de tv of een laptop en kies het **spelbestand**. Dat moet één keer per computer.
+2. Druk op **Open een kamer**. Iedereen scant de QR-code en tikt aan wie hij is. Wie niet in het bestand staat, kiest **Ik sta er niet bij**.
+3. Kies een spel en start, op de tv of op de gsm van wie er eerst was.
 
-On the TV: space pauses, right arrow skips ahead, F is full screen. The menu can remove a player, and switch the sound or the narrator off. If the TV or a phone reloads, it carries on where it was.
+Op de tv: spatie pauzeert, pijl rechts slaat over, F is volledig scherm. Via het menu verwijder je een speler of zet je het geluid of de verteller uit. Als de tv of een gsm herlaadt, gaat het spel gewoon verder.
 
-## Connect Firebase
+## Het spelbestand
 
-The site is static, so a free Firebase project passes messages between the TV and the phones. The free Spark plan needs no credit card and allows 100 devices at once.
+Deze repository en de site zijn openbaar, dus er staan **geen echte namen, berichten of foto's** in. Die zitten in een apart JSON-bestand dat je zelf bewaart. De browser op de tv houdt het bij. Tijdens het spel gaat alleen de tekst die op een gsm moet staan via Firebase naar die gsm, en bij het sluiten van de kamer wordt die gewist. Foto's verlaten de tv nooit.
 
-1. Go to <https://console.firebase.google.com> and create a project. Google Analytics is not needed.
-2. Open **Databases & Storage > Realtime Database** and create a database. Choose the Belgium location (europe-west1) and start in locked mode.
-3. In its **Rules** tab, replace everything with the contents of [`database.rules.json`](database.rules.json) and publish.
-4. Open **Security > Authentication**, press **Get started**, and enable **Anonymous** on the **Sign-in method** tab. Players never see a login.
-5. In **Project settings**, under **Your apps**, add a web app (without Firebase Hosting). Copy the `firebaseConfig` it shows into [`config.js`](config.js).
+Zet zo'n bestand nooit in deze repository. [`demo-pack.json`](demo-pack.json) is een verzonnen voorbeeld (gemaakt door `tools/demo-pack.js`). De vorm:
 
-That config is meant to be public. The rules decide who may read and write what: players can only send their own answers and only see their own screen.
+| Onderdeel | Inhoud | Minstens |
+| --- | --- | --- |
+| `people` | `{ id, name }` | 3 |
+| `quotes` | `{ by, text, year }` | 14 |
+| `jokes` | `{ by, text }`, met `____` op de plaats van de naam | 12 |
+| `fakes` | `{ by, ask, real }`: de context en het echte bericht | 16 |
+| `scenes` | zinnen met `{naam}` | 2 |
+| `crimes` | `{ by, text }`, met `*` voor iedereen | 12 |
+| `counts` | `{ q, a, unit, note }` | 3 |
+| `photos` | `{ id, src, alt }`, met `src` als data-URI | 3 |
+| `moles` | opdrachten | 3 |
 
-## Add your own prompts and questions
+Controleer je bestand met `PACK=/pad/naar/bestand.json npm test`.
 
-Edit the files in [`js/decks/`](js/decks): one line per prompt, fact, question or client. Inside jokes work best.
+## Firebase
 
-## Develop
+De site is statisch. Een gratis Firebase-project (Spark, geen kredietkaart, 100 toestellen tegelijk) geeft de berichten door tussen tv en gsm's. Voor een eigen kopie:
 
-No build step. `npm install` is only for tests and for updating the bundled Firebase SDK (`npm run vendor`).
+1. Maak een project op <https://console.firebase.google.com>.
+2. Maak onder **Realtime Database** een database in europe-west1, in locked mode.
+3. Plak [`database.rules.json`](database.rules.json) in het tabblad **Rules** en publiceer.
+4. Zet onder **Authentication** de methode **Anonymous** aan.
+5. Voeg een webapp toe en kopieer de `firebaseConfig` naar [`config.js`](config.js). Die mag openbaar zijn. De regels bepalen wie wat leest en schrijft.
 
-- `npm test`: game rules, for 3 to 12 players.
-- `npm run test:e2e`: security rules, then full games with separate phone browsers, against the Firebase emulators (needs Java and Playwright).
-- `npm run emulators` and `node test/serve.js 8080`, then open <http://localhost:8080/?emu=1>. Add `&seat=2`, `&seat=3` and so on to the join link to be several players in one browser.
+## Ontwikkelen
 
-`GAMES=moth PLAYERS=5 npm run test:e2e` plays just one game. `LIVE=https://...` plays on a deployed copy.
+Geen build. `npm install` is alleen nodig voor de tests en om de Firebase-SDK bij te werken (`npm run vendor`).
 
-A game is a state machine in `js/games/` (rules, no DOM), its scenes in `js/tv/`, its content in `js/decks/`, and a line in `js/games/index.js`. The phone screens in `js/play.js` are shared.
+- `npm test`: de spelregels, met 3 tot 12 spelers.
+- `npm run test:e2e`: de databaseregels, en daarna volledige spellen met aparte browsers tegen de Firebase-emulators (Java en Playwright nodig). `GAMES=mole PLAYERS=5` kiest wat er gespeeld wordt, `SHOTS=map` bewaart schermafbeeldingen, `LIVE=https://...` speelt op een gepubliceerde versie.
+- `npm run emulators` en `node test/serve.js 8080`, en dan <http://localhost:8080/?emu=1>. Zet `&seat=2`, `&seat=3` achter de deelnamelink om in één browser meerdere spelers te zijn.
 
-Fonts: Bowlby One and Hanken Grotesk, both under the SIL Open Font License. QR codes: qrcode-generator, MIT.
+De regels van elke ronde staan in `js/games/show.js` (zonder DOM), de tv-schermen in `js/tv/show.js`, het gsm-scherm in `js/play.js` en de lijst met spellen in `js/games/index.js`.
+
+Lettertypes: Alfa Slab One en Hanken Grotesk, onder de SIL Open Font License. QR-codes: qrcode-generator, MIT.

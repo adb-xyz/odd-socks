@@ -100,7 +100,7 @@ export async function enterRoom(code) {
     onScreen: (cb) => fb.onValue(at(code, 'down', uid), (s) => cb(s.exists() ? JSON.parse(s.val()) : null)),
     onTv: (cb) => fb.onValue(at(code, 'meta', 'tv'), (s) => cb(s.val())),
     presence: (cb) => keepPresence(at(code, 'up', uid, 'on'), cb),
-    hello: (name) => fb.set(at(code, 'up', uid, 'hello'), JSON.stringify({ name, n: Date.now() })),
+    hello: (who) => fb.set(at(code, 'up', uid, 'hello'), JSON.stringify({ ...who, n: Date.now() })),
     act(key, value) {
       const json = JSON.stringify(value);
       if (json.length <= PIECE) return fb.set(at(code, 'up', uid, 'acts', key), json);
