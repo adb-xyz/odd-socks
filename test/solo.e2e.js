@@ -7,19 +7,23 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const port = Number(process.env.PORT || 8390);
 const live = process.env.LIVE;
 const shots = process.env.SHOTS;
+const bin = process.env.BIN; // link: an encrypted game file, with its key in KEY
+const phone = process.env.PHONE; // on a phone instead of a computer
 if (shots) mkdirSync(shots, { recursive: true });
 const server = await serve(port);
 const browser = await chromium.launch();
 const errors = [];
 try {
-  const tv = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+  const tv = await browser.newPage({ viewport: phone ? { width: 390, height: 780 } : { width: 1440, height: 810 }, hasTouch: Boolean(phone), isMobile: Boolean(phone) });
+  if (bin && !live) await tv.route('**/temporary-pack/pack.bin', (r) => r.fulfill({ path: bin, headers: { 'access-control-allow-origin': '*' } })); // link
   tv.on('pageerror', (e) => errors.push(e.message));
   const shot = async (name) => { if (shots) { await tv.waitForTimeout(500); await tv.screenshot({ path: `${shots}/solo-${name}.png` }); } };
-  await tv.goto(live || `http://localhost:${port}/?emu=1`);
+  await tv.goto(live || `http://localhost:${port}/?emu=1${process.env.KEY ? '#g=' + process.env.KEY : ''}`);
   if (process.env.PACK) { await tv.setInputFiles('#pack', process.env.PACK); await tv.waitForSelector('text=Open een kamer'); }
-  await tv.waitForSelector('.solo-try');
+  const go = process.env.KEY ? 'text=Speel alleen' : '.solo-try'; // link
+  await tv.waitForSelector(go);
   await shot('title');
-  await tv.click('.solo-try');
+  await tv.click(go);
   const me = tv.frameLocator('.solo-phone');
   await me.locator('.opt').first().click({ timeout: 30000 });
   await tv.waitForFunction(() => document.querySelectorAll('.peg').length === 5);
@@ -48,7 +52,7 @@ try {
   const total = await tv.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('fagots.room')).game.score).length);
   assert.equal(total, 5);
   await tv.click('text=Menu'); await tv.click('text=Sluit deze kamer');
-  await tv.waitForSelector('.solo-try');
+  await tv.waitForSelector(go);
   assert.equal(await tv.locator('.solo-phone').count(), 0);
   assert.deepEqual(errors, []);
   console.log(`ok  solo, ${[...new Set([...seen].map((x) => x.split('-')[0]))].join(', ')}`);

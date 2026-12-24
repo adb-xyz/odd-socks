@@ -12,8 +12,9 @@ import { checkPack, dropPack, giveFile, keepPack, loadPack, speaksEnglish } from
 import { tv, who, button, pintOf } from './tv/kit.js';
 import scenes from './tv/show.js';
 import * as solo from './solo.js'; // solo
+import * as link from './link.js'; // link
 
-if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches && !location.search.includes('tv')) {
+if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches && !location.search.includes('tv') && !link.key) { // link: `&& !link.key`
   location.replace('play.html' + location.search);
 }
 
@@ -298,13 +299,14 @@ function titleScene() {
       h('p', null, pack ? L(`Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Geladen: ${pack.name}.`, `One TV, everyone's phone, and everything you ever put in the group chat. Loaded: ${pack.name}.`) : L('Eén tv, ieders gsm, en alles wat jullie ooit in de groepschat zetten. Kies de WhatsApp-export van jullie groep (zip), of een spelbestand dat je al hebt.', "One TV, everyone's phone, and everything you ever put in the group chat. Choose your group's WhatsApp export (zip), or a game file you already have.")),
       !net.configured ? h('p', null, L('Deze versie is nog niet met Firebase verbonden. Zie README.md.', 'This copy is not connected to Firebase yet. See README.md.'))
         : pack ? h('div.row', null,
+          link.key && button(L('Speel alleen', 'Play alone'), (e) => open(false, e, true)), // link
           resumable && button(L(`Terug naar kamer ${saved.code}`, `Back to room ${saved.code}`), (e) => open(true, e)),
-          button(L('Open een kamer', 'Open a room'), (e) => open(false, e), resumable ? 'btn.alt' : 'btn'),
+          button(L('Open een kamer', 'Open a room'), (e) => open(false, e), resumable || link.key ? 'btn.alt' : 'btn'),
           h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, L('Meespelen op dit toestel', 'Play on this device')))
           : h('div.row', null, h('label.btn', { for: 'pack' }, L('Kies een bestand', 'Choose a file')), button(L('Probeer het voorbeeld', 'Try the example'), demo, 'btn.alt'), h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, L('Meespelen op dit toestel', 'Play on this device'))),
-      pack ? h('p.small', null, pick(L('Andere groep of ander bestand', 'Another group or file')), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, L('Wis het van deze computer', 'Erase it from this computer'))) : h('span.away', null, input),
+      link.key ? null : pack ? h('p.small', null, pick(L('Andere groep of ander bestand', 'Another group or file')), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, L('Wis het van deze computer', 'Erase it from this computer'))) : h('span.away', null, input),
       status),
-    net.configured && solo.entry(async (e) => { const ev = { currentTarget: e.currentTarget }; if (!pack) await demo(); if (pack) open(false, ev, true); }), // solo
+    net.configured && !link.key && solo.entry(async (e) => { const ev = { currentTarget: e.currentTarget }; if (!pack) await demo(); if (pack) open(false, ev, true); }), // solo
     h('div.pile', { 'aria-hidden': 'true' }, pint(1), pint(0), pint(3)));
 }
 addEventListener('dragover', (e) => { if (!room) e.preventDefault(); });
@@ -448,7 +450,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && room) navigator.wakeLock?.request('screen').catch(() => {});
 });
 
-loadPack().then((p) => {
+if (link.key) { // link: the whole block, up to the else
+  stage.replaceChildren(h('p.fetching', { role: 'status' }, L('Het spel wordt opgehaald...', 'Fetching the game...')));
+  link.fetchPack().then((p) => { pack = checkPack(p); render(); }).catch((e) => {
+    console.warn('[link]', e);
+    stage.querySelector('.fetching').textContent = L('Deze link werkt niet (meer). Kijk na of je hem helemaal hebt, of ververs de pagina.', 'This link does not work (any more). Check that you have all of it, or refresh the page.');
+  });
+} else loadPack().then((p) => {
   try { pack = p && checkPack(p); } catch { pack = null; }
   render();
 });
