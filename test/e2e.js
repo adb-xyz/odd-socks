@@ -16,6 +16,8 @@ const { people } = pack;
 const GAMES = Object.fromEntries(Object.entries(gamesFor(pack)).map(([k, g]) => [k, { ...g, rounds: g.rounds.filter((r) => r !== 'photo' || pack.photos.length) }]));
 const GUESTS = ['WWWWWWWWWWWW', 'Fenna', 'Gust', 'Hanne', 'Ibe', 'Jefke', 'Kaat', 'Lowie', 'Mia', 'Nand', 'Oona', 'Pol'];
 const TEXTS = ['Kben onderweg', 'Nee.', 'Iemand een aanhangwagen voor zondag? Ik betaal in pinten en in eeuwige dankbaarheid, maar vooral niet te laat komen', '<b>vet</b> & "citaat"', 'Tzal wel zijn', 'Ik was het niet, het was de hond, en de hond heeft ook een alibi'];
+const english = process.env.PLAY_IN === 'en'; // press the British flag first
+const T = (nl, en) => `text=${english ? en : nl}`;
 const live = process.env.LIVE; // test a deployed copy instead, for example https://you.github.io/odd-socks/
 const errors = [];
 const watch = (page, who) => {
@@ -54,19 +56,20 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   await tv.goto(live || `http://localhost:${port}/?emu=1`);
   await tv.waitForSelector('text=Kies een bestand');
   await shot('empty');
+  if (english) { await tv.click('.flags [lang=en]'); await tv.waitForSelector('text=Choose a file'); }
   await tv.setInputFiles('#pack', packFile);
-  await tv.waitForSelector('text=Open een kamer');
+  await tv.waitForSelector(T('Open een kamer', "Open a room"));
   await fits('title');
   await shot('title');
-  await tv.click('text=Open een kamer');
+  await tv.click(T('Open een kamer', "Open a room"));
   const url = await tv.locator('.lobby').getAttribute('data-join');
   const names = [...people.map((p) => p.name).slice(0, n < 5 ? n - 1 : n), ...GUESTS].slice(0, n); // small games have a guest too
   const isGuest = (name) => !people.some((p) => p.name === name);
   const enter = async (page, name) => {
     await page.goto(url);
-    await page.waitForSelector('text=Wie ben jij?');
+    await page.waitForSelector(T('Wie ben jij?', "Who are you?"));
     if (isGuest(name)) {
-      await page.click('text=Ik sta er niet bij'); await page.fill('#name', name); await page.click('text=Schuif aan');
+      await page.click(T('Ik sta er niet bij', "I'm not on the list")); await page.fill('#name', name); await page.click(T('Schuif aan', "Pull up a stool"));
     } else await page.locator('.opt', { hasText: name }).first().click();
   };
   const phones = await Promise.all(names.map(async (name) => {
@@ -82,9 +85,9 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   }
   await tv.waitForFunction((k) => document.querySelectorAll('.peg').length === k, n);
   const extra = await browser.newContext(); const late = await extra.newPage();
-  await late.goto(url); await late.click('text=Ik sta er niet bij');
-  await late.fill('#name', n === 12 ? 'Laat' : names[n - 1].toLowerCase()); await late.click('text=Schuif aan');
-  await late.waitForSelector(n === 12 ? 'text=De toog is vol' : 'text=is al bezet');
+  await late.goto(url); await late.click(T('Ik sta er niet bij', "I'm not on the list"));
+  await late.fill('#name', n === 12 ? 'Laat' : names[n - 1].toLowerCase()); await late.click(T('Schuif aan', "Pull up a stool"));
+  await late.waitForSelector(n === 12 ? T('De toog is vol', "The bar is full") : T('is al bezet', "is already taken"));
   await extra.close();
   await tv.waitForTimeout(600);
   await fits('lobby');
@@ -92,7 +95,7 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   await shot('phone-lobby', phones[0].page);
   await phones[0].page.click(`.opt.pick >> nth=${Object.keys(GAMES).indexOf(kind)}`);
   await tv.waitForSelector(`.game[data-id=${kind}][aria-pressed=true]`);
-  await phones[0].page.click('text=Iedereen is er');
+  await phones[0].page.click(T('Iedereen is er', "Everyone's here"));
 
   const seen = new Set();
   const where = () => tv.evaluate(() => {
@@ -122,11 +125,11 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
       // Half the answers in, then the TV and one phone both reload.
       const { page } = phones[0];
       await page.fill('#answer', 'dit overleeft alles'); await page.click('.big');
-      await page.waitForSelector('text=Bericht 2 van 2');
+      await page.waitForSelector(T('Bericht 2 van 2', "Message 2 of 2"));
       await page.fill('#answer', 'een kladje'); await page.reload();
-      await page.waitForSelector('text=Bericht 2 van 2');
+      await page.waitForSelector(T('Bericht 2 van 2', "Message 2 of 2"));
       assert.equal(await page.inputValue('#answer'), 'een kladje', 'drafts survive a reload');
-      await tv.reload(); await tv.click('text=Terug naar kamer');
+      await tv.reload(); await tv.click(T('Terug naar kamer', "Back to room"));
       await tv.waitForSelector('.busy');
     }
     await Promise.all(phones.map(async ({ page }, i) => {
@@ -156,7 +159,7 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   const total = await tv.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fagots.room')).game.score).reduce((a, b) => a + b));
   assert.ok(total > 0, 'points were scored');
   assert.ok(await tv.evaluate(() => JSON.parse(localStorage.getItem('fagots.used')).length) >= GAMES[kind].rounds.length, 'played cards are remembered');
-  await phones[0].page.waitForSelector('text=Nog eens');
+  await phones[0].page.waitForSelector(T('Nog eens', "Again"));
   await shot('phone-end', phones[0].page);
 
   // A phone that lost its identity gets its seat back by choosing the same person.
@@ -164,14 +167,14 @@ async function party(browser, kind, n, port, { reload = false } = {}) {
   const back = await browser.newContext(); const page = await back.newPage(); watch(page, 'returning');
   await page.waitForTimeout(400);
   await enter(page, names[1]);
-  await page.waitForSelector('text=punten.');
-  await phones[0].page.click('text=Kies een ander spel');
+  await page.waitForSelector(T('punten.', "points."));
+  await phones[0].page.click(T('Kies een ander spel', "Choose another game"));
   await tv.waitForSelector('.lobby');
-  await phones[0].page.click('text=Iedereen is er');
+  await phones[0].page.click(T('Iedereen is er', "Everyone's here"));
   await tv.waitForSelector('.intro');
-  await tv.click('text=Menu'); await shot('menu'); await tv.click('text=Sluit deze kamer');
-  await page.waitForSelector('text=Die kamer is gesloten');
-  await tv.waitForSelector('text=Open een kamer'); // the spelbestand is still there after a reload
+  await tv.click('text=Menu'); await shot('menu'); await tv.click(T('Sluit deze kamer', "Close this room"));
+  await page.waitForSelector(T('Die kamer is gesloten', "That room is closed"));
+  await tv.waitForSelector(T('Open een kamer', "Open a room")); // the spelbestand is still there after a reload
   await tvCtx.close(); await back.close();
   for (const p of phones) await p.ctx.close().catch(() => {});
   assert.deepEqual(problems, [], 'everything fits on the TV');

@@ -1,11 +1,12 @@
 // Reads a WhatsApp export (the zip, or just the txt) inside the browser. Nothing is uploaded.
+import { L } from './lang.js';
 
 /* ---------- The zip ---------- */
 
 const u16 = (v, i) => v.getUint16(i, true);
 const u32 = (v, i) => v.getUint32(i, true);
 const view = async (blob) => new DataView(await blob.arrayBuffer());
-const broken = () => new Error('Deze zip kan ik niet lezen. Exporteer de chat opnieuw en probeer nog eens.');
+const broken = () => new Error(L('Deze zip kan ik niet lezen. Exporteer de chat opnieuw en probeer nog eens.', "I can't read this zip. Export the chat again and try once more."));
 
 /** Lists a zip without reading it whole, because exports with video are huge. */
 export async function openZip(file) {
@@ -87,11 +88,11 @@ export async function readExport(file) {
   else {
     zip = await openZip(file);
     const txt = zip.entries.filter((e) => /\.txt$/i.test(e.name) && !e.name.startsWith('__MACOSX')).sort((a, b) => /chat/i.test(b.name) - /chat/i.test(a.name) || b.size - a.size)[0];
-    if (!txt) throw new Error('In deze zip zit geen WhatsApp-chat.');
+    if (!txt) throw new Error(L('In deze zip zit geen WhatsApp-chat.', 'There is no WhatsApp chat in this zip.'));
     raw = await (await zip.read(txt)).text();
   }
   const messages = parseChat(raw);
-  if (messages.length < 100) throw new Error('Ik vind te weinig berichten. Is dit wel een export van een WhatsApp-groep?');
+  if (messages.length < 100) throw new Error(L('Ik vind te weinig berichten. Is dit wel een export van een WhatsApp-groep?', "I can't find enough messages. Is this really an export of a WhatsApp group?"));
   const photos = new Map((zip?.entries || []).filter((e) => /\.jpe?g$/i.test(e.name) && e.size > 15000 && e.size < 12e6).map((e) => [e.name.split('/').pop(), () => zip.read(e)]));
-  return { name: chatName(file.name) || 'Onze groep', messages, photos };
+  return { name: chatName(file.name) || L('Onze groep', 'Our group'), messages, photos };
 }

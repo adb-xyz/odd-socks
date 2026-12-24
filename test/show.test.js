@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GAMES, gameOf, startGame } from '../js/games/index.js';
-import { MAX, SILENT, casting, same } from '../js/games/show.js';
-import { checkPack } from '../js/pack.js';
+import { MAX, silent, casting, same } from '../js/games/show.js';
+import { checkPack, inLanguage, speaksEnglish } from '../js/pack.js';
+import { setLang } from '../js/lang.js';
 import { assemble } from '../js/net-pieces.js';
 
 const demo = JSON.parse(readFileSync(new URL('../demo-pack.json', import.meta.url)));
@@ -127,7 +128,7 @@ test('rechtbank: silence is still tried, a tie is guilty, and all innocent pays 
   const g = start('court', 5);
   goTo(g, 'guess');
   const { writer } = g.at;
-  assert.equal(g.at.texts[writer], SILENT);
+  assert.equal(g.at.texts[writer], silent());
   const jury = g.waitingFor();
   assert.equal(jury.length, 4);
   jury.forEach((p, i) => g.act(p, 'g1-1-g-0', { v: i % 2 }));
@@ -175,4 +176,45 @@ test('long answers are put together again, in any order', () => {
   const acts = { 'k~1~2': 'b', 'k~0~2': 'a', other: '{}' };
   assert.equal(assemble(acts).k.json, 'ab');
   assert.equal(assemble({ 'k~1~2': 'b' }).k, undefined);
+});
+
+test('in English every written text is English, and real messages stay as they were', () => {
+  const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
+  setLang('en');
+  try {
+    for (const pack of packs) {
+      const en = inLanguage(pack);
+      assert.ok(speaksEnglish(pack));
+      assert.deepEqual(en.quotes, pack.quotes);
+      assert.deepEqual(en.fakes.map((x) => x.real), pack.fakes.map((x) => x.real));
+      for (const part of ['jokes', 'crimes', 'fakes', 'counts']) assert.ok(en[part].length >= pack[part].length, `all ${part} have English`);
+      assert.ok(en.jokes.every((x) => x.text.includes('____')) && en.scenes.every((x) => x.includes('{naam}')));
+      const flemish = new Set(Object.keys(pack.en).filter((k) => pack.en[k] !== k));
+      for (const kind of Object.keys(GAMES)) {
+        const g = start(kind, 5, seeded(7), pack);
+        for (let i = 0; g.s.phase !== 'podium'; i++) {
+          assert.ok(i < 300);
+          const seen = g.s.pids.flatMap((p) => strings(g.viewFor(p)));
+          for (const t of seen) assert.ok(!flemish.has(t) && !/\b(jij|je|gsm|niet|kijk|ronde|schrijf|welk|wie|een)\b/i.test([...pack.quotes.map((q) => q.text), ...pack.fakes.map((f) => f.real)].reduce((s, q) => s.replace(q, ''), t)), t);
+          for (const p of g.s.pids) { const v = g.viewFor(p); const a = reply(v, p, () => 0.4); if (a) g.act(p, v.key, a.t ? { t: 'x' + p } : a); }
+          g.advance(0);
+        }
+      }
+    }
+  } finally { setLang('nl'); }
+});
+
+test('a spelbestand without English still plays in English', () => {
+  setLang('en');
+  try {
+    const { en: _, ...old } = demo;
+    const pack = inLanguage(old);
+    assert.ok(!speaksEnglish(old));
+    assert.equal(pack.jokes.length, demo.jokes.length, 'the jokes stay Flemish');
+    assert.ok(pack.scenes.length >= 8 && pack.scenes.includes("{naam} lets everyone know they're running late"));
+    assert.ok(pack.crimes.filter((c) => c.by === '*').length >= 12 && pack.crimes.every((c) => !/^(Heeft|Zette|Zei) /.test(c.text)));
+    checkPack(pack);
+    const wrong = inLanguage({ ...demo, en: { ...demo.en, [demo.jokes[0].text]: 'no gap here' } });
+    assert.ok(!wrong.jokes.some((j) => j.text === 'no gap here'));
+  } finally { setLang('nl'); }
 });

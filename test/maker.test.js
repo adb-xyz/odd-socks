@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseChat, readExport } from '../js/whatsapp.js';
 import { brew, pickPhotos, prepare, whoIsIn } from '../js/brew.js';
-import { askRead, checkDossier, chunks, enrich } from '../js/writer.js';
+import { addEnglish, askEnglish, askRead, checkDossier, chunks, enrich, untranslated } from '../js/writer.js';
 import { checkPack } from '../js/pack.js';
 import { NAMES, fakeChat } from './fake-chat.js';
 import { gamesFor } from '../js/games/index.js';
@@ -60,6 +60,7 @@ test('the simple version is playable and leaves private things out', () => {
   assert.ok(!('photo' in gamesFor(pack)) && 'show' in gamesFor(pack));
   for (const p of pack.people) assert.ok(pack.quotes.some((q) => q.by === p.id) && pack.fakes.some((q) => q.by === p.id));
   assert.ok(pack.jokes.every((j) => j.text.includes('____')));
+  assert.deepEqual(untranslated(pack), [], 'everything we make up is in English too');
 });
 
 test('people get short, different names', () => {
@@ -90,4 +91,16 @@ test('a very long chat still fits in Claude’s questions', () => {
   const { parts, sent, all } = chunks({ people: [{ id: 'v1', name: 'Sus' }], list });
   assert.ok(sent < all && parts.length <= 5);
   for (const p of parts) assert.ok(new TextEncoder().encode(askRead([{ name: 'Sus' }], p, 1, 5)).length < 262144);
+});
+
+test('English from Claude is matched by number, and a lost gap is refused', () => {
+  const { chat, pack } = made();
+  const mine = enrich(pack, chat, { jokes: Array.from({ length: 12 }, (_, i) => ({ wie: chat.people[0].name, mop: `____ heeft plan ${i}.` })) });
+  const texts = untranslated(mine);
+  assert.equal(texts.length, 12);
+  assert.ok(askEnglish(texts).endsWith('11|____ heeft plan 11.'));
+  const out = checkPack(addEnglish(mine, texts, [{ nr: 0, en: '____ has plan 0.' }, { nr: 1, en: 'Nobody has a plan.' }, { nr: 99, en: 'x' }, null]));
+  assert.equal(out.en[texts[0]], '____ has plan 0.');
+  assert.ok(!out.en[texts[1]]);
+  checkPack(addEnglish(mine, texts, 'junk'));
 });

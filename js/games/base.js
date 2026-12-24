@@ -2,6 +2,8 @@
 // Games are plain state machines. Everything lives in `this.s`, which is JSON, so
 // the TV can reload mid-game and carry on.
 
+import { L } from '../lang.js';
+
 export const SEC = 1000;
 export const GRACE = 1.5 * SEC; // time for drafts sent at the buzzer to arrive
 
@@ -143,7 +145,7 @@ export class BaseGame {
   /** What this player's phone should show. */
   viewFor(pid) {
     const { phase, out } = this.s;
-    if (out[pid]) return { k: 'out', title: 'You left the game', sub: 'You can join again when it is over.' };
+    if (out[pid]) return { k: 'out', title: L('Je bent van de toog', 'You left the game'), sub: L('Na dit spel kan je weer meedoen.', 'You can join again when it is over.') };
     if (phase === 'scores' || phase === 'podium') {
       const me = this.ranking().find((r) => r.pid === pid);
       return { k: phase === 'podium' ? 'end' : 'score', rank: me.rank, of: this.inGame.length, score: me.score };

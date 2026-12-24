@@ -24,3 +24,6 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.08; text-
 .pint { display: inline-block; line-height: 0; }
 .pint svg { width: 100%; height: auto; overflow: visible; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Flemish or English */
+.flags { display: flex; gap: .5em; } .flags button { background: none; padding: 0; border-radius: 6px; line-height: 0; opacity: .7; } .flags button:hover { opacity: 1; }
+.flags img { width: 48px; aspect-ratio: 3 / 2; border-radius: 6px; display: block; } .flags [aria-pressed=true] { opacity: 1; box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--foam); }

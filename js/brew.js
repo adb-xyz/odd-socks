@@ -1,6 +1,8 @@
 // Turns a WhatsApp chat into a spelbestand without any help: real messages, and what can be
 // counted. js/writer.js can replace the parts that need a sense of humour.
 
+import { CRIMES, MOLES, SCENES, stock } from './stock.js';
+
 const LAUGH = /(?:ha){2,}|(?:hi){2,}|😂|🤣|😭|💀|\blo+l\b|\blmao|\bxd+\b/i;
 // Things that are no fun on a TV: illness, death, slurs, secrets.
 const TOUCHY = /\b(?:te )?dik(?:ke|ker)?\b|\bfat\b|\bskinn|\bafvallen|\bgewicht|\bobes|vaccin|\bdokter|\bspoed\b|\bmedica|\bpillen\b|kanker|cancer|tumor|chemo|ziekenhuis|hospita|operatie|overle[de]|overlijd|begraf|cremat|condolea|gestorven|\bsterv|\bdood|zelfmoord|zelfdoding|suicid|depress|miskraam|zwanger|onvrucht|\bivf\b|diagnos|therap|psych|epilep|scheiding|gescheiden|ontslag|ontslagen|verkracht|misbruik|nazi|hitler|neger|nigg|mongool|flikker|janet|makak|wachtwoord|password|pincode|paswoord/i;
@@ -53,14 +55,17 @@ export function pickPhotos(messages, photos, max = 40, rng = Math.random) {
   return messages.flatMap((m, i) => (m.file && photos.has(m.file) ? [{ id: m.file, s: score(m, i) }] : [])).sort((a, b) => b.s - a.s).slice(0, max).map((x) => x.id);
 }
 
-const SCENES = ['laat weten dat het iets later wordt', 'vraagt hulp bij een verhuis, zonder het woord verhuis te gebruiken', 'zegt af voor een feest', 'splitst de rekening van gisteravond', 'bestelt eten voor de hele groep', 'reageert op zeven gemiste oproepen', 'verkoopt een tweedehands zetel', 'zit vast op een trein', 'wenst iemand een gelukkige verjaardag', 'heeft iets gebroken en geeft het toe', 'plant een weekend weg met de groep', 'wint de lotto en laat het weten', 'vraagt een lift naar de luchthaven', 'schrijft een review over een frituur', 'is per ongeluk op café beland', 'wordt burgemeester', 'meldt dat het bier op is', 'verliest een spel en is er niet goed van', 'stuurt om drie uur \'s nachts een bericht', 'legt aan de politie uit waarom er een winkelkar in de tuin staat', 'opent een eigen café'].map((t) => `{naam} ${t}`);
-const MOLES = ['Het eerste bericht na een zware avond', 'Wat hoor je op de voicemail van deze persoon?', 'Het openingsbod in een ruzie over de rekening', 'De openingszin op Tinder', 'De smoes om niet mee te gaan sporten', 'Een review van één ster over een hotel', 'Het laatste bericht voor de batterij leeg was', 'De speech op het eigen verjaardagsfeest', 'Het bericht aan de buren over het lawaai', 'Een poging om een vergeten verjaardag goed te maken', 'De reactie op een pint van zeven euro', 'Een zoekertje voor een nieuwe huisgenoot', 'Het antwoord op ‘waar zit je?’', 'De eerste zin van de autobiografie', 'De nieuwe groepsregel nummer één', 'Een brief aan Sinterklaas', 'De slogan van de eigen politieke partij'];
-const CRIMES = ['Heeft de groepschat gelezen en niet geantwoord', 'Zei ‘ik ben onderweg’ vanuit de zetel', 'Nam de laatste friet en keek de andere kant op', 'Stemde in de poll en kwam niet opdagen', 'Vergat te betalen, twee keer', 'Kwam aan met lege handen en vertrok met restjes', 'Zei ‘nog eentje’ en meende het niet', 'Legde een spel uit zonder de regels te kennen', 'Bracht cola mee naar een bierfeest', 'Zette het gesprek stil met een kattenfilmpje', 'Zei dat donderdag past, en bedoelde een andere donderdag', 'Gooide de dobbelsteen van tafel en telde hem toch', 'Liet iedereen wachten op één persoon, namelijk zichzelf', 'Koos de muziek en vroeg het aan niemand'];
+/** The question that goes with a counted word, in both languages. Without a name it is about everybody. */
+export const askWord = (name, word) => (name ? [`Hoeveel berichten van ${name} bevatten ‘${word}’?`, `How many messages by ${name} contain ‘${word}’?`] : [`Hoeveel berichten in de groep bevatten ‘${word}’?`, `How many messages in the group contain ‘${word}’?`]);
 
 /** Make a complete spelbestand. `chat` comes from prepare(). */
 export function brew(chat, { name, photos = [], rng = Math.random }) {
   const { people, list } = chat;
   const of = Object.fromEntries(people.map((p) => [p.id, list.filter((m) => m.by === p.id)]));
+  // Every text we make up is written in both languages; the English goes in `en`.
+  const en = Object.fromEntries([...SCENES, ...MOLES, ...CRIMES, ['berichten', stock.berichten], ['dagen', stock.dagen]]);
+  const both = (nl, english) => { if (nl) en[nl] = english; return nl; };
+  const enNum = (n) => n.toLocaleString('en-GB');
   const nameOf = (id) => people.find((p) => p.id === id).name;
 
   // Quotes, and fakes with the message they answered as context.
@@ -78,36 +83,37 @@ export function brew(chat, { name, photos = [], rng = Math.random }) {
       if (q >= 12 && f >= 7) break;
       const before = list[m.i - 1];
       const asked = before && before.by !== p.id && m.at - before.at <= 10 && before.ok && before.text.length >= 8 && before.text.length <= 90 && !/[\n@]/.test(before.text);
-      if (asked && f < 7 && (f <= q || q >= 12)) { if (fresh(m)) { f++; fakes.push({ by: p.id, ask: `Reageert op ${nameOf(before.by)}: “${before.text}”`, real: m.text }); } } else if (q < 12 && !mentions[own].test(m.text) && fresh(m)) { q++; quotes.push({ by: p.id, text: m.text, year: m.year }); }
+      if (asked && f < 7 && (f <= q || q >= 12)) { if (fresh(m)) { f++; fakes.push({ by: p.id, ask: both(`Reageert op ${nameOf(before.by)}: “${before.text}”`, `Replying to ${nameOf(before.by)}: “${before.text}”`), real: m.text }); } } else if (q < 12 && !mentions[own].test(m.text) && fresh(m)) { q++; quotes.push({ by: p.id, text: m.text, year: m.year }); }
     }
   }
 
   // What can be counted: superlatives for "over wie gaat het", and numbers.
   const facts = [
-    ['berichten', () => true, (n) => `____ stuurde ${num(n)} berichten. Niemand deed er meer.`, 'Hoeveel berichten stuurde {n}?', 'Goed voor {n} berichten, en toch altijd ‘niet gezien’'],
-    ['nacht', (m) => m.hour < 6, (n) => `Tussen middernacht en zes uur stuurde ____ ${num(n)} berichten. De nachtburgemeester.`, 'Hoeveel berichten stuurde {n} tussen middernacht en zes uur?', 'Maakte de groep ’s nachts wakker, {n} keer'],
-    ['ochtend', (m) => m.hour >= 6 && m.hour < 8, (n) => `____ stuurde ${num(n)} berichten voor acht uur ’s ochtends. De haan van de groep.`, null, 'Stuurde {n} berichten voor acht uur ’s ochtends'],
-    ['vraag', (m) => m.text.includes('?'), (n) => `____ stelde ${num(n)} vragen. Google was blijkbaar bezet.`, 'Hoeveel berichten met een vraagteken stuurde {n}?', 'Stelde {n} vragen die Google ook kon beantwoorden'],
-    ['link', (m) => /https?:/.test(m.text), (n) => `____ deelde ${num(n)} links. Niemand heeft ze allemaal geopend.`, 'Hoeveel links deelde {n}?', 'Deelde {n} links en vroeg daarna of iedereen ze gelezen had'],
-    ['lach', (m) => LAUGH.test(m.text), (n) => `____ lachte ${num(n)} keer in de chat. Niet altijd om een mop.`, 'Hoe vaak lachte {n} in de chat?', 'Typte {n} keer ‘haha’ met een stalen gezicht'],
-    ['roep', (m) => m.text.length > 6 && /\p{L}{4}/u.test(m.text) && m.text === m.text.toUpperCase(), (n) => `____ stuurde ${num(n)} berichten in HOOFDLETTERS. De buren lazen mee.`, 'Hoeveel berichten riep {n} in HOOFDLETTERS?', 'RIEP {n} keer zonder reden'],
-    ['sorry', (m) => /\bsorry|\bexcuse/i.test(m.text), (n) => `____ zei ${num(n)} keer sorry. Er zal wel iets geweest zijn.`, 'Hoe vaak zei {n} sorry?', 'Zei {n} keer sorry en leerde er niets uit'],
-    ['media', (m) => m.file, (n) => `____ stuurde ${num(n)} foto’s en andere bestanden. De opslag van de groep huilt.`, null, 'Vulde ieders gsm met {n} bestanden'],
-    ['kort', (m) => m.text && m.text.length <= 3, (n) => `____ stuurde ${num(n)} berichten van drie tekens of minder. Een mens van weinig letters.`, 'Hoeveel berichten van {n} zijn drie tekens of korter?', 'Antwoordde {n} keer met drie tekens of minder'],
+    ['berichten', () => true, (n) => `____ stuurde ${num(n)} berichten. Niemand deed er meer.`, 'Hoeveel berichten stuurde {n}?', 'Goed voor {n} berichten, en toch altijd ‘niet gezien’', ['____ sent {n} messages. Nobody sent more.', 'How many messages did {p} send?', "Sent {n} messages, and still always ‘didn't see it’"]],
+    ['nacht', (m) => m.hour < 6, (n) => `Tussen middernacht en zes uur stuurde ____ ${num(n)} berichten. De nachtburgemeester.`, 'Hoeveel berichten stuurde {n} tussen middernacht en zes uur?', 'Maakte de groep ’s nachts wakker, {n} keer', ['Between midnight and six ____ sent {n} messages. The night mayor.', 'How many messages did {p} send between midnight and six?', 'Woke up the group at night, {n} times']],
+    ['ochtend', (m) => m.hour >= 6 && m.hour < 8, (n) => `____ stuurde ${num(n)} berichten voor acht uur ’s ochtends. De haan van de groep.`, null, 'Stuurde {n} berichten voor acht uur ’s ochtends', ["____ sent {n} messages before eight in the morning. The group's rooster.", null, 'Sent {n} messages before eight in the morning']],
+    ['vraag', (m) => m.text.includes('?'), (n) => `____ stelde ${num(n)} vragen. Google was blijkbaar bezet.`, 'Hoeveel berichten met een vraagteken stuurde {n}?', 'Stelde {n} vragen die Google ook kon beantwoorden', ['____ asked {n} questions. Google must have been busy.', 'How many messages with a question mark did {p} send?', 'Asked {n} questions Google could have answered']],
+    ['link', (m) => /https?:/.test(m.text), (n) => `____ deelde ${num(n)} links. Niemand heeft ze allemaal geopend.`, 'Hoeveel links deelde {n}?', 'Deelde {n} links en vroeg daarna of iedereen ze gelezen had', ['____ shared {n} links. Nobody opened them all.', 'How many links did {p} share?', 'Shared {n} links and then asked if everyone had read them']],
+    ['lach', (m) => LAUGH.test(m.text), (n) => `____ lachte ${num(n)} keer in de chat. Niet altijd om een mop.`, 'Hoe vaak lachte {n} in de chat?', 'Typte {n} keer ‘haha’ met een stalen gezicht', ['____ laughed {n} times in the chat. Not always at a joke.', 'How often did {p} laugh in the chat?', 'Typed ‘haha’ {n} times with a straight face']],
+    ['roep', (m) => m.text.length > 6 && /\p{L}{4}/u.test(m.text) && m.text === m.text.toUpperCase(), (n) => `____ stuurde ${num(n)} berichten in HOOFDLETTERS. De buren lazen mee.`, 'Hoeveel berichten riep {n} in HOOFDLETTERS?', 'RIEP {n} keer zonder reden', ['____ sent {n} messages in CAPITALS. The neighbours were reading along.', 'How many messages did {p} shout in CAPITALS?', 'SHOUTED {n} times for no reason']],
+    ['sorry', (m) => /\bsorry|\bexcuse/i.test(m.text), (n) => `____ zei ${num(n)} keer sorry. Er zal wel iets geweest zijn.`, 'Hoe vaak zei {n} sorry?', 'Zei {n} keer sorry en leerde er niets uit', ['____ said sorry {n} times. There must have been something.', 'How often did {p} say sorry?', 'Said sorry {n} times and learned nothing']],
+    ['media', (m) => m.file, (n) => `____ stuurde ${num(n)} foto’s en andere bestanden. De opslag van de groep huilt.`, null, 'Vulde ieders gsm met {n} bestanden', ["____ sent {n} photos and other files. The group's storage is crying.", null, "Filled everyone's phone with {n} files"]],
+    ['kort', (m) => m.text && m.text.length <= 3, (n) => `____ stuurde ${num(n)} berichten van drie tekens of minder. Een mens van weinig letters.`, 'Hoeveel berichten van {n} zijn drie tekens of korter?', 'Antwoordde {n} keer met drie tekens of minder', ['____ sent {n} messages of three characters or fewer. A person of few letters.', 'How many messages by {p} are three characters or shorter?', 'Replied {n} times with three characters or fewer']],
   ];
   const jokes = [];
-  const counts = [{ q: 'Hoeveel berichten staan er in de groepschat?', a: list.length, unit: 'berichten', note: '' }, { q: 'Op hoeveel verschillende dagen is er iets gestuurd?', a: new Set(list.map((m) => m.day)).size, unit: 'dagen', note: '' }];
-  const crimes = CRIMES.map((text) => ({ by: '*', text }));
-  for (const [, test, joke, ask, crime] of facts) {
+  const counts = [{ q: both('Hoeveel berichten staan er in de groepschat?', 'How many messages are in the group chat?'), a: list.length, unit: 'berichten', note: '' }, { q: both('Op hoeveel verschillende dagen is er iets gestuurd?', 'On how many different days was something sent?'), a: new Set(list.map((m) => m.day)).size, unit: 'dagen', note: '' }];
+  const crimes = CRIMES.map(([text]) => ({ by: '*', text }));
+  for (const [, test, joke, ask, crime, [enJoke, enAsk, enCrime]] of facts) {
     const rank = people.map((p) => ({ p, n: of[p.id].filter(test).length })).sort((a, b) => b.n - a.n);
-    if (rank[0].n >= 5 && rank[0].n > rank[1].n) jokes.push({ by: rank[0].p.id, text: joke(rank[0].n) });
-    if (ask && rank[0].n >= 5) counts.push({ q: ask.replace('{n}', rank[0].p.name), a: rank[0].n, unit: 'berichten', note: rank[1].n ? `${rank[1].p.name} volgt met ${num(rank[1].n)}.` : '' });
-    for (const { p, n } of rank.slice(0, 3)) if (n >= 5) crimes.push({ by: p.id, text: crime.replace('{n}', num(n)) });
+    if (rank[0].n >= 5 && rank[0].n > rank[1].n) jokes.push({ by: rank[0].p.id, text: both(joke(rank[0].n), enJoke.replace('{n}', enNum(rank[0].n))) });
+    if (ask && rank[0].n >= 5) counts.push({ q: both(ask.replace('{n}', rank[0].p.name), enAsk.replace('{p}', rank[0].p.name)), a: rank[0].n, unit: 'berichten', note: rank[1].n ? both(`${rank[1].p.name} volgt met ${num(rank[1].n)}.`, `${rank[1].p.name} follows with ${enNum(rank[1].n)}.`) : '' });
+    for (const { p, n } of rank.slice(0, 3)) if (n >= 5) crimes.push({ by: p.id, text: both(crime.replace('{n}', num(n)), enCrime.replace('{n}', enNum(n))) });
   }
   const perDay = new Map();
   for (const m of list) perDay.set(m.day, (perDay.get(m.day) || 0) + 1);
+  const date = (d, locale) => new Date(d * 864e5).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const [busy, most] = [...perDay].sort((a, b) => b[1] - a[1])[0];
-  counts.push({ q: 'Hoeveel berichten kwamen er op de drukste dag?', a: most, unit: 'berichten', note: `Dat was ${new Date(busy * 864e5).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.` });
+  counts.push({ q: both('Hoeveel berichten kwamen er op de drukste dag?', 'How many messages were sent on the busiest day?'), a: most, unit: 'berichten', note: both(`Dat was ${date(busy, 'nl-BE')}.`, `That was ${date(busy, 'en-GB')}.`) });
 
   // Words somebody uses far more than the others.
   const tally = {};
@@ -119,19 +125,26 @@ export function brew(chat, { name, photos = [], rng = Math.random }) {
       const rest = people.reduce((s, q) => s + (q === p ? 0 : tally[q.id].get(w) || 0), 0);
       return { w, n, s: n * Math.log((n / of[p.id].length) / ((rest + 0.5) / others)) };
     }).filter((x) => x.s > 3).sort((a, b) => b.s - a.s).slice(0, 5);
-    const forms = [(w, n) => `Zeg ‘${w}’ en iedereen denkt aan ____. ${num(n)} keer getypt.`, (w, n) => `Als ‘${w}’ geld kostte, was ____ blut. ${num(n)} keer in de chat.`, (w, n) => `____ typte ${num(n)} keer ‘${w}’. Het toetsenbord vult het al vanzelf aan.`, (w, n) => `Krijgt ____ ooit een standbeeld, dan staat er ‘${w}’ op.`, (w, n) => `Andere mensen hebben een hobby. ____ heeft ‘${w}’, al ${num(n)} keer.`];
-    top.forEach(({ w, n }, i) => jokes.push({ by: p.id, text: forms[(i + people.indexOf(p)) % forms.length](w, n) }));
-    if (top[0]) counts.push({ q: `Hoeveel berichten van ${p.name} bevatten ‘${top[0].w}’?`, a: top[0].n, unit: 'berichten', note: '' });
-    if (top[1]) crimes.push({ by: p.id, text: `Typte ${num(top[1].n)} keer ‘${top[1].w}’ en vindt dat normaal` });
+    const forms = [
+      (w, n) => [`Zeg ‘${w}’ en iedereen denkt aan ____. ${num(n)} keer getypt.`, `Say ‘${w}’ and everyone thinks of ____. Typed ${enNum(n)} times.`],
+      (w, n) => [`Als ‘${w}’ geld kostte, was ____ blut. ${num(n)} keer in de chat.`, `If ‘${w}’ cost money, ____ would be broke. ${enNum(n)} times in the chat.`],
+      (w, n) => [`____ typte ${num(n)} keer ‘${w}’. Het toetsenbord vult het al vanzelf aan.`, `____ typed ‘${w}’ ${enNum(n)} times. The keyboard fills it in by itself now.`],
+      (w, n) => [`Krijgt ____ ooit een standbeeld, dan staat er ‘${w}’ op.`, `If ____ ever gets a statue, it will say ‘${w}’.`],
+      (w, n) => [`Andere mensen hebben een hobby. ____ heeft ‘${w}’, al ${num(n)} keer.`, `Other people have a hobby. ____ has ‘${w}’, ${enNum(n)} times so far.`],
+    ];
+    top.forEach(({ w, n }, i) => jokes.push({ by: p.id, text: both(...forms[(i + people.indexOf(p)) % forms.length](w, n)) }));
+    if (top[0]) counts.push({ q: both(...askWord(p.name, top[0].w)), a: top[0].n, unit: 'berichten', note: '' });
+    if (top[1]) crimes.push({ by: p.id, text: both(`Typte ${num(top[1].n)} keer ‘${top[1].w}’ en vindt dat normaal`, `Typed ‘${top[1].w}’ ${enNum(top[1].n)} times and thinks that's normal`) });
   }
   for (const p of people) { // small groups need a few more
     if (jokes.length >= 16) break;
     const own = of[p.id].filter((m) => m.text);
     const long = Math.max(...own.map((m) => m.text.length));
-    jokes.push({ by: p.id, text: `Het langste bericht van ____ telt ${num(long)} tekens. Er is nog niemand aan het einde geraakt.` });
-    jokes.push({ by: p.id, text: `____ stuurt berichten van gemiddeld ${num(Math.round(own.reduce((s, m) => s + m.text.length, 0) / own.length))} tekens. Meer zit er niet in.` });
+    jokes.push({ by: p.id, text: both(`Het langste bericht van ____ telt ${num(long)} tekens. Er is nog niemand aan het einde geraakt.`, `The longest message by ____ has ${enNum(long)} characters. Nobody has ever reached the end.`) });
+    const mean = Math.round(own.reduce((s, m) => s + m.text.length, 0) / own.length);
+    jokes.push({ by: p.id, text: both(`____ stuurt berichten van gemiddeld ${num(mean)} tekens. Meer zit er niet in.`, `____ sends messages of ${enNum(mean)} characters on average. That's all there is.`) });
   }
 
-  const pack = { format: 'fagots-pack', name, people, quotes, jokes, fakes, scenes: SCENES, crimes, counts, photos: photos.length >= 3 ? photos : [], moles: MOLES };
+  const pack = { format: 'fagots-pack', name, people, quotes, jokes, fakes, scenes: SCENES.map(([nl]) => nl), crimes, counts, photos: photos.length >= 3 ? photos : [], moles: MOLES.map(([nl]) => nl), en };
   return Object.fromEntries(Object.entries(pack).map(([k, v]) => [k, ['quotes', 'fakes', 'jokes'].includes(k) ? shuffled(v, rng) : v]));
 }

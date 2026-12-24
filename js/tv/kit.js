@@ -1,4 +1,5 @@
 // Shared pieces for the TV scenes. host.js fills in `tv`.
+import { L } from '../lang.js';
 import { h, sizeOf } from '../dom.js';
 import { pint } from '../pint.js';
 import { play, say } from '../sound.js';
@@ -15,7 +16,7 @@ export const tv = {
   onUpdate: null,
 };
 
-export const who = (pid) => tv.seatOf(pid) || { name: 'Vertrokken', pint: 0 };
+export const who = (pid) => tv.seatOf(pid) || { name: L('Vertrokken', 'Gone'), pint: 0 };
 export const pintOf = (pid, cls = 'pint') => pint(who(pid).pint, cls);
 export const button = (label, onclick, cls = 'btn') => h('button.' + cls, { type: 'button', onclick }, label);
 export const clock = () => h('span.clock', { role: 'timer' });
@@ -41,7 +42,7 @@ export function busy({ art, title, sub }) {
   return h('section.scene.busy', null, h('div.art', null, art, h('div.clock', { role: 'timer' })), h('div', null, h('h1' + (title.length > 60 ? '.long' : ''), null, title), h('p.sub', null, sub), crew));
 }
 
-export const fans = (pids, label = 'stemmen') => h('div.fans' + (pids.length > 4 ? '.crowd' : ''), { 'aria-label': `${pids.length} ${label}` }, pids.map((p, i) => {
+export const fans = (pids, label = L('stemmen', 'votes')) => h('div.fans' + (pids.length > 4 ? '.crowd' : ''), { 'aria-label': `${pids.length} ${label}` }, pids.map((p, i) => {
   const el = pintOf(p);
   el.style.setProperty('--d', `${i * 0.08}s`);
   return el;

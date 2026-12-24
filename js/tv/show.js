@@ -1,40 +1,41 @@
 // TV scenes for every kind of round.
 import { TIMES, fill } from '../games/show.js';
+import { L, num } from '../lang.js';
 import { busy, clock, fans, h, label, left, pint, pintOf, play, say, shrink, signed, sizeOf, tally, tv, who } from './kit.js';
 
 const ROUNDS = {
-  quote: ['Wie zei het?', 'Echte berichten uit de groepschat. Tik aan wie het stuurde. Hoe sneller juist, hoe meer punten.'],
-  joke: ['Over wie gaat het?', 'Het moppenboek gaat open. Eén naam is weggelaten. Snel zijn loont.'],
-  fake: ['Echt of nep', 'Je vervalst twee berichten van een ander. Daarna zoekt iedereen het echte ertussenuit.'],
-  scene: ['In character', 'Je krijgt in het geheim een naam. Schrijf een bericht zoals die persoon. De rest raadt wie je bent.'],
-  court: ['De rechtbank', 'Iedereen wordt beschuldigd. Schrijf je verdediging. De groep velt het oordeel, en gelijkstand is schuldig.'],
-  count: ['Hoeveel keer?', 'De chat is geteld. Wie zit het dichtst bij het juiste cijfer?'],
-  photo: ['Onderschrift', 'Eén foto uit de groep, en jullie schrijven de tekst eronder. De beste wint.'],
-  mole: ['De mol', 'Iedereen doet dezelfde persoon na. Behalve één iemand, en die weet het zelf niet.'],
+  quote: [['Wie zei het?', 'Echte berichten uit de groepschat. Tik aan wie het stuurde. Hoe sneller juist, hoe meer punten.'], ["Who said it?", "Real messages from the group chat. Tap who sent it. The faster you're right, the more points."]],
+  joke: [['Over wie gaat het?', 'Het moppenboek gaat open. Eén naam is weggelaten. Snel zijn loont.'], ["Who is it about?", "The joke book opens. One name is left out. Speed pays."]],
+  fake: [['Echt of nep', 'Je vervalst twee berichten van een ander. Daarna zoekt iedereen het echte ertussenuit.'], ["Real or fake", "You forge two messages by somebody else. Then everyone looks for the real one."]],
+  scene: [['In character', 'Je krijgt in het geheim een naam. Schrijf een bericht zoals die persoon. De rest raadt wie je bent.'], ["In character", "You secretly get a name. Write a message the way that person would. The others guess who you are."]],
+  court: [['De rechtbank', 'Iedereen wordt beschuldigd. Schrijf je verdediging. De groep velt het oordeel, en gelijkstand is schuldig.'], ["The court", "Everyone is accused. Write your defence. The group decides, and a tie means guilty."]],
+  count: [['Hoeveel keer?', 'De chat is geteld. Wie zit het dichtst bij het juiste cijfer?'], ["How many times?", "The chat has been counted. Who gets closest to the right number?"]],
+  photo: [['Onderschrift', 'Eén foto uit de groep, en jullie schrijven de tekst eronder. De beste wint.'], ["Caption", "One photo from the group, and you write the text below it. The best one wins."]],
+  mole: [['De mol', 'Iedereen doet dezelfde persoon na. Behalve één iemand, en die weet het zelf niet.'], ["The mole", "Everyone imitates the same person. Except one, and they don't know it."]],
 };
 const g = () => tv.game;
 const photoOf = (id) => tv.pack?.photos.find((p) => p.id === id);
-const picture = (id) => { const p = photoOf(id); return p ? h('img.shot', { src: p.src, alt: p.alt || 'Foto uit de groepschat' }) : h('div.shot.none', null, 'Deze foto zit niet in het spelbestand.'); };
+const picture = (id) => { const p = photoOf(id); return p ? h('img.shot', { src: p.src, alt: p.alt || L('Foto uit de groepschat', 'Photo from the group chat') }) : h('div.shot.none', null, L('Deze foto zit niet in het spelbestand.', 'This photo is not in the game file.')); };
 const pickers = (i) => Object.keys(g().s.picks).filter((p) => g().s.picks[p] === i);
 
 function intro() {
-  const [title, text] = ROUNDS[g().mode];
+  const [title, text] = L(...ROUNDS[g().mode]);
   play('round');
   say(`${title}. ${text}`);
   return h('section.scene.intro', null, h('div.mat', null,
-    h('p.round', null, g().last && g().s.rounds.length > 1 ? 'Laatste ronde' : `Ronde ${g().s.round} van ${g().s.rounds.length}`),
-    h('h1', null, title), h('p', null, text), g().mult > 1 && h('b.double', null, 'Alles telt dubbel')));
+    h('p.round', null, g().last && g().s.rounds.length > 1 ? L('Laatste ronde', 'Last round') : L(`Ronde ${g().s.round} van ${g().s.rounds.length}`, `Round ${g().s.round} of ${g().s.rounds.length}`)),
+    h('h1', null, title), h('p', null, text), g().mult > 1 && h('b.double', null, L('Alles telt dubbel', 'Everything counts double'))));
 }
 
 function writing() {
   const { mode, card, at } = g();
   const tap = h('div.tap', { 'aria-hidden': 'true' }, h('i.handle'), h('i.spout'), h('i.stream'), pint(1, 'pint'));
   const what = {
-    fake: { title: 'Vervals twee berichten', sub: 'Op je gsm staat wie je moet nadoen, en waarover het ging.' },
-    scene: { title: fill(card.scene || '', 'Iemand'), sub: 'Op je gsm staat wie jij bent. Zeg het tegen niemand.' },
-    court: { title: 'Iedereen heeft iets misdaan', sub: 'De aanklacht staat op je gsm. Schrijf een verdediging waar de groep in trapt.' },
-    mole: { title: at.ask, sub: 'Op je gsm staat wie je moet nadoen. Eén iemand kreeg een andere naam.' },
-    photo: { title: 'Wat staat hieronder?', sub: 'Schrijf een onderschrift op je gsm.', art: picture(at.photo) },
+    fake: { title: L('Vervals twee berichten', 'Forge two messages'), sub: L('Op je gsm staat wie je moet nadoen, en waarover het ging.', 'Your phone says who to imitate, and what it was about.') },
+    scene: { title: fill(card.scene || '', L('Iemand', 'Somebody')), sub: L('Op je gsm staat wie jij bent. Zeg het tegen niemand.', 'Your phone says who you are. Tell nobody.') },
+    court: { title: L('Iedereen heeft iets misdaan', 'Everyone has done something'), sub: L('De aanklacht staat op je gsm. Schrijf een verdediging waar de groep in trapt.', 'The charge is on your phone. Write a defence the group will fall for.') },
+    mole: { title: at.ask, sub: L('Op je gsm staat wie je moet nadoen. Eén iemand kreeg een andere naam.', 'Your phone says who to imitate. One of you got a different name.') },
+    photo: { title: L('Wat staat hieronder?', 'What goes below this?'), sub: L('Schrijf een onderschrift op je gsm.', 'Write a caption on your phone.'), art: picture(at.photo) },
   }[mode];
   if (mode === 'scene' || mode === 'mole') say(what.title);
   return busy({ art: tap, ...what });
@@ -45,7 +46,7 @@ const bubble = (text, small) => h('div.bubble.' + sizeOf(text), null, h('p', nul
 
 function hintFor(done) {
   const n = g().waitingFor().length;
-  return done ? '' : n ? `Kies op je gsm. Nog ${n} te gaan.` : 'Iedereen heeft gekozen.';
+  return done ? '' : n ? L(`Kies op je gsm. Nog ${n} te gaan.`, `Choose on your phone. ${n} to go.`) : L('Iedereen heeft gekozen.', 'Everyone has chosen.');
 }
 
 /** Name tiles for everybody in the group, with the voters under their pick. */
@@ -56,7 +57,7 @@ function guessWho() {
   const hint = h('span');
   const timer = clock();
   let finished = false;
-  say(text.replaceAll('____', 'iemand'));
+  say(text.replaceAll('____', L('iemand', 'somebody')));
   tv.onUpdate = () => {
     const done = s.phase === 'result';
     timer.style.visibility = done ? 'hidden' : 'visible';
@@ -71,10 +72,10 @@ function guessWho() {
       if (f.length) el.append(fans(f));
     });
     const by = mode === 'scene' ? at.writer : g().inGame.find((p) => s.who[p] === at.by);
-    hint.textContent = mode === 'scene' ? `Geschreven door ${who(by).name}, ${signed(points[by])}`
-      : by && points[by] ? `${who(by).name} hield de lippen op elkaar: ${signed(points[by])}` : '';
+    hint.textContent = mode === 'scene' ? L(`Geschreven door ${who(by).name}, ${signed(points[by])}`, `Written by ${who(by).name}, ${signed(points[by])}`)
+      : by && points[by] ? L(`${who(by).name} hield de lippen op elkaar: ${signed(points[by])}`, `${who(by).name} kept a straight face: ${signed(points[by])}`) : '';
   };
-  const small = mode === 'quote' ? at.year && `Verstuurd in ${at.year}` : mode === 'joke' ? 'Uit het moppenboek' : fill(g().card.scene, 'Deze persoon');
+  const small = mode === 'quote' ? at.year && L(`Verstuurd in ${at.year}`, `Sent in ${at.year}`) : mode === 'joke' ? L('Uit het moppenboek', 'From the joke book') : fill(g().card.scene, L('Deze persoon', 'This person'));
   return h('section.scene.guess', null, bubble(text, small), h('div.names', { style: { '--cols': Math.ceil(tiles.length / 2) } }, tiles), h('div.foot', null, hint, timer));
 }
 
@@ -98,18 +99,18 @@ function forgery() {
     }
     const done = s.phase === 'result';
     timer.style.visibility = s.phase === 'guess' ? 'visible' : 'hidden';
-    hint.textContent = s.phase === 'look' ? `Vervalst door ${at.forgers.map((p) => who(p).name).join(', ')}` : hintFor(done);
+    hint.textContent = s.phase === 'look' ? L(`Vervalst door ${at.forgers.map((p) => who(p).name).join(', ')}`, `Forged by ${at.forgers.map((p) => who(p).name).join(', ')}`) : hintFor(done);
     if (!done || finished) return;
     finished = true;
     play('sweep');
     at.options.forEach(({ by }, i) => {
       const f = pickers(i);
       cards[i].classList.add(i === s.result.right ? 'right' : 'wrong');
-      cards[i].firstChild.append(h('span.from', null, by === 'real' ? `Echt van ${name}` : by === 'house' ? 'Van het huis' : `Nep, door ${who(by).name}${f.length ? ` (${signed(400 * f.length * g().mult)})` : ''}`));
+      cards[i].firstChild.append(h('span.from', null, by === 'real' ? L(`Echt van ${name}`, `Really from ${name}`) : by === 'house' ? L('Van het huis', 'On the house') : `${L('Nep, door', 'Fake, by')} ${who(by).name}${f.length ? ` (${signed(400 * f.length * g().mult)})` : ''}`));
       if (f.length) cards[i].append(fans(f));
     });
     shrink(box);
-    say('Het echte bericht: ' + at.real);
+    say(L('Het echte bericht: ', 'The real message: ') + at.real);
   };
   return h('section.scene.forgery', null, label(at.ask, name), box, h('div.foot', null, hint, timer));
 }
@@ -117,8 +118,8 @@ function forgery() {
 function trial() {
   const { at, s } = g();
   const name = who(at.writer).name;
-  const plea = h('div.plea.hide', null, bubble(at.texts[at.writer], `${name} verdedigt zich`));
-  const sides = ['Onschuldig', 'Schuldig'].map((t) => h('div.side', null, h('h2', null, t)));
+  const plea = h('div.plea.hide', null, bubble(at.texts[at.writer], L(`${name} verdedigt zich`, `${name} for the defence`)));
+  const sides = L(['Onschuldig', 'Schuldig'], ['Not guilty', 'Guilty']).map((t) => h('div.side', null, h('h2', null, t)));
   const dock = h('div.dock', null, pintOf(at.writer), h('b', null, name));
   const hint = h('span');
   const timer = clock();
@@ -134,17 +135,17 @@ function trial() {
     if (s.phase === 'guess' && !spoken) { spoken = true; say(at.texts[at.writer]); }
     const done = s.phase === 'result';
     timer.style.visibility = s.phase === 'guess' ? 'visible' : 'hidden';
-    hint.textContent = s.phase === 'look' ? `Zaak ${s.step + 1} van ${g().card.steps.length}` : hintFor(done);
+    hint.textContent = s.phase === 'look' ? L(`Zaak ${s.step + 1} van ${g().card.steps.length}`, `Case ${s.step + 1} of ${g().card.steps.length}`) : hintFor(done);
     if (!done || finished) return;
     finished = true;
     const { right, points } = s.result;
     sides.forEach((el, i) => { el.classList.add(i === right ? 'right' : 'wrong'); el.append(fans(pickers(i))); });
-    dock.append(h('div.stamp' + (right ? '' : '.free'), null, right ? 'Schuldig' : 'Vrij'));
+    dock.append(h('div.stamp' + (right ? '' : '.free'), null, L(right ? 'Schuldig' : 'Vrij', right ? 'Guilty' : 'Free')));
     play(right ? 'thump' : 'sweep');
-    say(right ? 'Schuldig!' : 'Vrijgesproken!');
+    say(L(right ? 'Schuldig!' : 'Vrijgesproken!', right ? 'Guilty!' : 'Not guilty!'));
     hint.textContent = `${name}: ${signed(points[at.writer] || 0)}`;
   };
-  return h('section.scene.trial', null, dock, h('div.case', null, label(at.text, 'De aanklacht'), plea), h('div.sides', null, sides), h('div.foot', null, hint, timer));
+  return h('section.scene.trial', null, dock, h('div.case', null, label(at.text, L('De aanklacht', 'The charge')), plea), h('div.sides', null, sides), h('div.foot', null, hint, timer));
 }
 
 function counting() {
@@ -163,10 +164,10 @@ function counting() {
     if (!done || finished) return;
     finished = true;
     play('sweep');
-    big.textContent = at.a.toLocaleString('nl-BE');
+    big.textContent = num(at.a);
     big.classList.add('known');
     const order = Object.entries(s.picks).sort((a, b) => Math.abs(a[1] - at.a) - Math.abs(b[1] - at.a));
-    list.replaceChildren(...order.map(([p, v]) => h('div' + (s.result.points[p] >= 1000 * g().mult ? '.won' : ''), null, pintOf(p), h('span', null, who(p).name), h('b', null, v.toLocaleString('nl-BE')))));
+    list.replaceChildren(...order.map(([p, v]) => h('div' + (s.result.points[p] >= 1000 * g().mult ? '.won' : ''), null, pintOf(p), h('span', null, who(p).name), h('b', null, num(v)))));
     hint.textContent = at.note;
     say(`${at.a} ${at.unit}`);
   };
@@ -179,7 +180,7 @@ function wall() {
   const mole = mode === 'mole';
   const live = mole ? at.order.filter((p) => !s.out[p]) : g().live();
   const cards = live.map((p) => {
-    const t = at.texts[p] || 'Schreef niets. Verdacht.';
+    const t = at.texts[p] || L('Schreef niets. Verdacht.', 'Wrote nothing. Suspicious.');
     return h('div.card.' + sizeOf(t), null, h('div.said', null, t), mole && h('div.by', null, pintOf(p), h('span', null, who(p).name)));
   });
   const hint = h('span');
@@ -187,7 +188,7 @@ function wall() {
   let finished = false;
   let fitted = false;
   play('round');
-  if (mole) say('Wie is de mol?');
+  if (mole) say(L('Wie is de mol?', 'Who is the mole?'));
   tv.onUpdate = () => {
     const done = s.phase === 'result';
     timer.style.visibility = done ? 'hidden' : 'visible';
@@ -207,8 +208,8 @@ function wall() {
     });
     shrink(rack);
     if (mole) {
-      hint.textContent = `${who(at.mole).name} deed ${g().nameOf(at.decoy)} na. De rest deed ${g().nameOf(at.target)}.`;
-      say(`${who(at.mole).name} was de mol!`);
+      hint.textContent = L(`${who(at.mole).name} deed ${g().nameOf(at.decoy)} na. De rest deed ${g().nameOf(at.target)}.`, `${who(at.mole).name} imitated ${g().nameOf(at.decoy)}. The others did ${g().nameOf(at.target)}.`);
+      say(L(`${who(at.mole).name} was de mol!`, `${who(at.mole).name} was the mole!`));
     }
   };
   const rack = h('div.rack', { style: { '--cols': mole ? (live.length > 9 ? 4 : live.length > 4 ? 3 : 2) : live.length > 6 ? 2 : 1 } }, cards);

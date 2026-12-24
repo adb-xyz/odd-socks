@@ -1,4 +1,6 @@
 // All sound is synthesised, so there are no audio files to load or license.
+import { lang, locale } from './lang.js';
+
 let ctx, master, musicGain, musicTimer;
 export const prefs = Object.assign({ sound: true, voice: true }, JSON.parse(localStorage.getItem('fagots.sound') || '{}'));
 export function setPref(k, v) {
@@ -105,9 +107,9 @@ export function say(text) {
   if (!synth || !prefs.voice || !prefs.sound) return;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'nl-BE';
-  const voices = synth.getVoices().filter((v) => v.lang.startsWith('nl'));
-  u.voice = voices.find((v) => /natural|google/i.test(v.name)) || voices.find((v) => v.lang === 'nl-BE') || voices[0] || null;
+  u.lang = locale();
+  const voices = synth.getVoices().filter((v) => v.lang.startsWith(lang()));
+  u.voice = voices.find((v) => /natural|google/i.test(v.name)) || voices.find((v) => v.lang === locale()) || voices[0] || null;
   u.rate = 1.02;
   synth.speak(u);
 }

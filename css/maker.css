@@ -26,3 +26,5 @@ body.maker { height: auto; min-height: 100%; font-size: 17px; line-height: 1.5; 
 .steps { list-style: none; padding: 0 !important; display: grid; gap: 8px; } .steps li { padding: 9px 14px; border-radius: 9px; background: #ead9b8; } .steps .now { background: var(--amber); font-weight: 800; } .steps .done { background: var(--right); } .steps .fail { background: #a3140c; color: #fff; }
 .tally-list { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; margin: 0; list-style: none; } .tally-list b { font-family: var(--display); font-weight: 400; font-size: 25px; margin-right: 6px; }
 .maker section a:not(.btn) { color: var(--room); font-weight: 800; }
+#flags { margin-left: auto; align-self: center; flex: none; }
+@media (max-width: 560px) { .maker header { flex-wrap: wrap; } .maker header h1 { order: 3; width: 100%; } }
