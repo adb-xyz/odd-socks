@@ -165,3 +165,8 @@ dialog button { background: #ead9b8; color: var(--ink); padding: .9rem 1.2rem; b
   .title, .lobby, .busy, .podium { grid-template-columns: minmax(0, 1fr); }
   .title { min-height: 100vh; align-content: center; } .title .pile { display: none; }
 }
+
+/* solo: a discreet button, and the phone beside the TV */
+.solo-try { position: absolute; right: 1.6rem; bottom: 1.2rem; background: none; font-size: 1.3rem; opacity: .45; padding: .6rem; } .solo-try:hover, .solo-try:focus-visible { opacity: 1; }
+.solo-phone { position: fixed; right: 16px; top: 50%; translate: 0 -50%; width: 340px; height: min(700px, 100vh - 32px); border: 8px solid var(--ink); border-radius: 26px; background: var(--ink); z-index: 6; }
+html.solo { font-size: min(calc((100vw - 372px) / 100), 1.7778vh); } .solo body.tv { padding-right: 372px; } .solo #hud { right: 380px; }

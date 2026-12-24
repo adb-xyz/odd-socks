@@ -11,6 +11,7 @@ import { assemble } from './net-pieces.js';
 import { checkPack, dropPack, giveFile, keepPack, loadPack, speaksEnglish } from './pack.js';
 import { tv, who, button, pintOf } from './tv/kit.js';
 import scenes from './tv/show.js';
+import * as solo from './solo.js'; // solo
 
 if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches && !location.search.includes('tv')) {
   location.replace('play.html' + location.search);
@@ -35,8 +36,8 @@ const offSince = {};
 
 const save = () => localStorage.setItem(SAVE, JSON.stringify({ ...R, savedAt: Date.now() }));
 const seatOf = (pid) => R.seats.find((s) => s.pid === pid);
-const online = (seat) => up[seat.uid]?.on === true;
-const vip = () => R.seats.find(online);
+const online = (seat) => up[seat.uid]?.on === true || seat.bot === true; // solo: `|| seat.bot`
+const vip = () => R.seats.find((s) => online(s) && !s.bot); // solo: `&& !s.bot`
 const playing = () => game && game.s.phase !== 'podium';
 
 const notices = {}; // why somebody has to choose again
@@ -64,6 +65,7 @@ function join(uid, { who: id, name: raw }) {
   const free = shuffle(PINTS.map((_, i) => i).filter((i) => !taken.has(i)));
   R.seats.push({ pid: 'p' + R.nextPid++, uid, name, who: person?.id || null, pint: free[0] });
   delete notices[uid];
+  if (R.solo && !R.seats.some((s) => s.bot)) solo.fill(R, pack, shuffle(PINTS.map((_, i) => i))); // solo
   play('join');
 }
 
@@ -166,6 +168,7 @@ function changed() {
   save();
   render();
   for (const seat of R.seats) {
+    if (seat.bot) continue; // solo
     let view;
     const boss = seat === vip();
     if (!game) view = { k: 'lobby', vip: boss, n: R.seats.filter(online).length, min: MIN_PLAYERS, pick: R.pick, games: Object.entries(gamesFor(pack)).map(([id, { title, blurb }]) => ({ id, title, blurb })) };
@@ -180,6 +183,7 @@ function changed() {
 
 setInterval(() => {
   if (!room) return;
+  if (R.solo && solo.think(game, R.seats, pack)) changed(); // solo
   const gone = (pid) => {
     const seat = seatOf(pid);
     return !seat || (offSince[seat.uid] && Date.now() - offSince[seat.uid] > GONE_MS);
@@ -273,11 +277,11 @@ function titleScene() {
   const saved = parse(localStorage.getItem(SAVE));
   const resumable = pack && saved && Date.now() - saved.savedAt < 6 * 3600e3 && saved.pack === pack.name;
   const status = h('p.status', { role: 'status' }, pack && lang() === 'en' && !speaksEnglish(pack) && 'The jokes in this file are only in Flemish. Everything else is in English.');
-  const open = async (resume, ev) => {
+  const open = async (resume, ev, alone = false) => { // solo: `alone`
     unlock();
     ev.currentTarget.disabled = true;
     status.textContent = L('De vaten worden aangesloten...', 'Connecting the kegs...');
-    try { await openRoom(resume ? saved : null); } catch (e) {
+    try { await openRoom(resume ? saved : null, alone); } catch (e) {
       console.error(e);
       room = null;
       drawn = '';
@@ -300,6 +304,7 @@ function titleScene() {
           : h('div.row', null, h('label.btn', { for: 'pack' }, L('Kies een bestand', 'Choose a file')), button(L('Probeer het voorbeeld', 'Try the example'), demo, 'btn.alt'), h('a', { href: 'play.html' + (net.extraQuery ? '?emu=1' : '') }, L('Meespelen op dit toestel', 'Play on this device'))),
       pack ? h('p.small', null, pick(L('Andere groep of ander bestand', 'Another group or file')), h('button', { type: 'button', onclick: async () => { await dropPack(); pack = null; drawn = ''; render(); } }, L('Wis het van deze computer', 'Erase it from this computer'))) : h('span.away', null, input),
       status),
+    net.configured && solo.entry(async (e) => { const ev = { currentTarget: e.currentTarget }; if (!pack) await demo(); if (pack) open(false, ev, true); }), // solo
     h('div.pile', { 'aria-hidden': 'true' }, pint(1), pint(0), pint(3)));
 }
 addEventListener('dragover', (e) => { if (!room) e.preventDefault(); });
@@ -309,7 +314,7 @@ addEventListener('drop', (e) => {
   useFile(e.dataTransfer.files[0], stage.querySelector('[role=status]'));
 });
 
-async function openRoom(saved) {
+async function openRoom(saved, alone) { // solo: `alone`
   await net.connect();
   room = saved && await net.openRoom(saved.code);
   if (room) R = saved;
@@ -318,6 +323,8 @@ async function openRoom(saved) {
     R = { code: room.code, seats: [], seen: {}, nextPid: 1, gameNo: 0, pick: 'show', pack: pack.name, game: null };
   }
   if (!Object.hasOwn(gamesFor(pack), R.pick)) R.pick = 'show';
+  if (alone) R.solo = true; // solo
+  if (R.solo) solo.phone(R.code, net.extraQuery); // solo
   tv.pack = pack;
   game = R.game ? gameOf(R.game) : null;
   // Read every phone's status once before the clock runs, so nobody looks gone.
