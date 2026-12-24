@@ -150,7 +150,7 @@ body.tv { overflow: hidden; display: grid; place-items: center; font-size: 1.6re
 .fizz { position: absolute; bottom: -8rem; width: var(--s); height: var(--s); left: var(--x); border-radius: 50%; border: .4rem solid #f8b62d99; animation: rise var(--t) linear var(--d) infinite; pointer-events: none; } @keyframes rise { to { transform: translateY(-75rem); } }
 
 /* Corner controls and menu */
-#hud { position: fixed; right: 1.6rem; top: 1.2rem; display: flex; gap: .8rem; align-items: center; z-index: 5; font-size: 1.5rem; } #hud button, #hud .code { background: var(--ink); padding: .6rem 1.3rem; border-radius: .7rem; } #hud .code { letter-spacing: .1em; font-weight: 800; }
+#hud { position: fixed; right: 1.6rem; top: 1.2rem; display: flex; gap: .8rem; align-items: center; z-index: 5; font-size: 1.5rem; } #hud button, #hud .code { background: var(--ink); padding: .6rem 1.3rem; border-radius: .7rem; } #hud .flags { gap: 1.6rem; margin: .6rem; } #hud .flags button { background: none; padding: 0; border-radius: .6rem; } #hud .flags img { width: 5.4rem; border-radius: .6rem; } #hud .code { letter-spacing: .1em; font-weight: 800; }
 .paused { position: fixed; inset: 0; display: grid; place-content: center; background: #240a12cc; font-family: var(--display); font-size: 10rem; }
 .toast { position: fixed; left: 50%; bottom: 2rem; translate: -50%; background: var(--red); color: #fff; padding: 1rem 2rem; border-radius: .8rem; z-index: 9; }
 dialog { margin: auto; background: var(--foam); color: var(--ink); border: .5rem solid var(--ink); border-radius: 1.2rem; padding: 2.4rem; font-size: 1.7rem; width: 60rem; max-height: 52rem; overflow: auto; } dialog::backdrop { background: #240a12aa; }
@@ -165,3 +165,8 @@ dialog button { background: #ead9b8; color: var(--ink); padding: .9rem 1.2rem; b
   .title, .lobby, .busy, .podium { grid-template-columns: minmax(0, 1fr); }
   .title { min-height: 100vh; align-content: center; } .title .pile { display: none; }
 }
+
+/* solo: a discreet button, and the phone beside the TV */
+.solo-try { position: absolute; right: 1.6rem; bottom: 1.2rem; background: none; font-size: 1.3rem; opacity: .45; padding: .6rem; } .solo-try:hover, .solo-try:focus-visible { opacity: 1; }
+.solo-phone { position: fixed; right: 16px; top: 50%; translate: 0 -50%; width: 340px; height: min(700px, 100vh - 32px); border: 8px solid var(--ink); border-radius: 26px; background: var(--ink); z-index: 6; }
+html.solo { font-size: min(calc((100vw - 372px) / 100), 1.7778vh); } .solo body.tv { padding-right: 372px; } .solo #hud { right: 380px; }

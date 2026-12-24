@@ -1,6 +1,7 @@
 // The show: a list of rounds, each of one kind. Every kind asks people to write and/or
 // to guess, so they all share the same phases:
 //   intro -> [write] -> ([look] -> guess -> result) for every step -> [scores]
+import { L } from '../lang.js';
 import { BaseGame, SEC, clean, shuffle, to50 } from './base.js';
 
 export const TIMES = {
@@ -9,7 +10,7 @@ export const TIMES = {
   guess: { quote: 22 * SEC, joke: 25 * SEC, fake: 35 * SEC, scene: 25 * SEC, court: 30 * SEC, count: 30 * SEC, photo: 45 * SEC, mole: 50 * SEC },
 };
 export const MAX = { fake: 120, scene: 120, court: 140, photo: 80, mole: 110 };
-export const SILENT = 'Beroept zich op het zwijgrecht.';
+export const silent = () => L('Beroept zich op het zwijgrecht.', 'Exercises the right to remain silent.');
 
 const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 export const same = (a, b) => (plain(a) || a.trim()) === (plain(b) || b.trim());
@@ -143,12 +144,12 @@ export class Show extends BaseGame {
     const x = this.at;
     const me = this.s.who[pid];
     switch (this.mode) {
-      case 'quote': return me === x.by ? ['Dit was jij', 'Pokerface. Je krijgt punten voor wie mis gokt.'] : null;
-      case 'joke': return me === x.by ? ['Dit gaat over jou', 'Niet lachen. Je krijgt punten voor wie mis gokt.'] : null;
-      case 'fake': return me === x.by ? ['Dit heb jij echt gestuurd', 'Verraad niets. Je krijgt punten voor wie erin trapt.'] : null;
-      case 'scene': return pid === x.writer ? ['Deze is van jou', 'Kijk onschuldig.'] : null;
-      case 'court': return pid === x.writer ? ['Jij staat terecht', 'Kijk zo onschuldig mogelijk.'] : null;
-      case 'photo': return this.live().some((p) => p !== pid) ? null : ['Even geduld', 'Kijk naar de tv.'];
+      case 'quote': return me === x.by ? L(['Dit was jij', 'Pokerface. Je krijgt punten voor wie mis gokt.'], ['This was you', 'Poker face. You score for everyone who guesses wrong.']) : null;
+      case 'joke': return me === x.by ? L(['Dit gaat over jou', 'Niet lachen. Je krijgt punten voor wie mis gokt.'], ['This one is about you', "Don't laugh. You score for everyone who guesses wrong."]) : null;
+      case 'fake': return me === x.by ? L(['Dit heb jij echt gestuurd', 'Verraad niets. Je krijgt punten voor wie erin trapt.'], ['You really sent this', 'Give nothing away. You score for everyone who falls for a fake.']) : null;
+      case 'scene': return pid === x.writer ? L(['Deze is van jou', 'Kijk onschuldig.'], ['This one is yours', 'Look innocent.']) : null;
+      case 'court': return pid === x.writer ? L(['Jij staat terecht', 'Kijk zo onschuldig mogelijk.'], ['You are on trial', 'Look as innocent as you can.']) : null;
+      case 'photo': return this.live().some((p) => p !== pid) ? null : L(['Even geduld', L('Kijk naar de tv.', 'Look at the TV.')], ['One moment', 'Look at the TV.']);
       default: return null;
     }
   }
@@ -165,7 +166,7 @@ export class Show extends BaseGame {
     const x = this.at;
     switch (this.mode) {
       case 'fake': return x.options.flatMap((o, i) => (o.by === pid ? [] : [{ i, t: o.t }]));
-      case 'court': return [{ i: 0, t: 'Onschuldig' }, { i: 1, t: 'Schuldig' }];
+      case 'court': return [{ i: 0, t: L('Onschuldig', 'Not guilty') }, { i: 1, t: L('Schuldig', 'Guilty') }];
       case 'photo': return this.live().flatMap((p) => (p === pid ? [] : [{ i: x.order.indexOf(p), t: x.texts[p] }]));
       case 'mole': return x.order.flatMap((p, i) => (p === pid || this.s.out[p] ? [] : [{ i, pid: p }]));
       case 'count': return null;
@@ -184,8 +185,8 @@ export class Show extends BaseGame {
       if (!t) return false;
       if (this.mode === 'fake') {
         const note = (text) => { s.notes[pid] = { text, n: (s.notes[pid]?.n || 0) + 1 }; return true; };
-        if (same(t, x.real)) return note('Hola, dat is het echte bericht! Verzin iets anders.');
-        if (Object.values(x.texts).some((o) => same(o, t))) return note('Dat heeft iemand anders al geschreven. Probeer iets anders.');
+        if (same(t, x.real)) return note(L('Hola, dat is het echte bericht! Verzin iets anders.', "Whoa, that's the real message! Make up something else."));
+        if (Object.values(x.texts).some((o) => same(o, t))) return note(L('Dat heeft iemand anders al geschreven. Probeer iets anders.', 'Somebody else already wrote that. Try something different.'));
         delete s.notes[pid];
       }
       x.texts[pid] = t;
@@ -237,7 +238,7 @@ export class Show extends BaseGame {
       return this._phase('look', TIMES.lookAsk + TIMES.lookOption * x.options.length, now);
     }
     if (this.mode === 'court') {
-      x.texts[x.writer] ??= SILENT;
+      x.texts[x.writer] ??= silent();
       return this._phase('look', TIMES.lookAsk + 3 * SEC, now);
     }
     this._phase('guess', TIMES.guess[this.mode], now);
@@ -324,51 +325,51 @@ export class Show extends BaseGame {
     const x = this.at;
     const wait = this._wait;
     switch (s.phase) {
-      case 'intro': return wait(this.last ? 'Laatste ronde' : `Ronde ${s.round}`, 'Kijk naar de tv.');
+      case 'intro': return wait(this.last ? L('Laatste ronde', 'Last round') : L(`Ronde ${s.round}`, `Round ${s.round}`), L('Kijk naar de tv.', 'Look at the TV.'));
       case 'write': {
         const todo = this.todo(pid);
-        if (!todo.length) return wait('Binnen', 'Wachten op de trage typers.');
+        if (!todo.length) return wait(L('Binnen', 'Got it'), L('Wachten op de trage typers.', 'Waiting for the slow typists.'));
         const i = todo[0];
         const mine = this.card.steps.filter((y) => y.forgers?.includes(pid)).length || 1;
         const note = s.notes[pid];
         return { k: 'write', key: this._key('w', i), n: mine - todo.length + 1, of: mine, max: MAX[this.mode], ...this.#assignment(pid, this.card.steps[i]), ...(note && { note: note.text, nn: note.n }), ...this._time };
       }
       case 'look': {
-        const [title, sub] = this.excused(pid) || ['Lees mee op de tv', 'Je mag zo meteen kiezen.'];
+        const [title, sub] = this.excused(pid) || L(['Lees mee op de tv', 'Je mag zo meteen kiezen.'], ['Read along on the TV', 'You can choose in a moment.']);
         return wait(title, sub);
       }
       case 'guess': {
         const off = this.excused(pid);
         if (off) return wait(...off);
-        if (pid in s.picks) return wait('Genoteerd', 'Kijk naar de tv.');
+        if (pid in s.picks) return wait(L('Genoteerd', 'Noted'), L('Kijk naar de tv.', 'Look at the TV.'));
         const base = { key: this._key('g', s.step), ...this._time };
         const options = this.choices(pid);
         switch (this.mode) {
           case 'count': return { k: 'number', prompt: x.q, unit: x.unit, ...base };
-          case 'fake': return { k: 'vote', prompt: `${this.nameOf(x.by)}: ${x.ask}`, ask: 'Welk bericht is echt?', options, ...base };
-          case 'court': return { k: 'vote', prompt: x.text, ask: 'Uw oordeel?', grid: true, options, ...base };
-          case 'photo': return { k: 'vote', prompt: 'Welk onderschrift wint?', options, ...base };
-          case 'mole': return { k: 'vote', prompt: 'Wie is de mol?', ask: 'Eén iemand deed iemand anders na.', options, ...base };
-          case 'scene': return { k: 'vote', prompt: 'Wie wordt hier nagedaan?', ask: `“${x.texts[x.writer]}”`, grid: true, options, ...base };
-          case 'joke': return { k: 'vote', prompt: 'Over wie gaat dit?', grid: true, options, ...base };
-          default: return { k: 'vote', prompt: 'Wie zei het?', ask: `“${x.text}”`, grid: true, options, ...base };
+          case 'fake': return { k: 'vote', prompt: `${this.nameOf(x.by)}: ${x.ask}`, ask: L('Welk bericht is echt?', 'Which message is real?'), options, ...base };
+          case 'court': return { k: 'vote', prompt: x.text, ask: L('Uw oordeel?', 'Your verdict?'), grid: true, options, ...base };
+          case 'photo': return { k: 'vote', prompt: L('Welk onderschrift wint?', 'Which caption wins?'), options, ...base };
+          case 'mole': return { k: 'vote', prompt: L('Wie is de mol?', 'Who is the mole?'), ask: L('Eén iemand deed iemand anders na.', 'One of you was imitating somebody else.'), options, ...base };
+          case 'scene': return { k: 'vote', prompt: L('Wie wordt hier nagedaan?', 'Who is being imitated?'), ask: `“${x.texts[x.writer]}”`, grid: true, options, ...base };
+          case 'joke': return { k: 'vote', prompt: L('Over wie gaat dit?', 'Who is this about?'), grid: true, options, ...base };
+          default: return { k: 'vote', prompt: L('Wie zei het?', 'Who said it?'), ask: `“${x.text}”`, grid: true, options, ...base };
         }
       }
       case 'result': {
         const got = s.result.points[pid];
-        if (got === undefined) return wait('Kijk naar de tv');
-        return wait(got ? `+${got}` : 'Geen punten', got ? 'Santé.' : 'Volgende keer beter.');
+        if (got === undefined) return wait(L('Kijk naar de tv', 'Look at the TV'));
+        return wait(got ? `+${got}` : L('Geen punten', 'No points'), got ? L('Santé.', 'Cheers.') : L('Volgende keer beter.', 'Better luck next time.'));
       }
     }
   }
 
   #assignment(pid, x) {
     switch (this.mode) {
-      case 'fake': return { prompt: `${this.nameOf(x.by)}: ${x.ask}`, ask: `Verzin wat ${this.nameOf(x.by)} toen stuurde. Zo echt mogelijk.`, button: 'Verstuur als echt' };
-      case 'scene': return { secret: `Jij bent ${this.nameOf(x.by)}`, prompt: fill(this.card.scene, this.nameOf(x.by)), ask: 'Schrijf het bericht zoals die persoon het zou doen. Noem geen namen.', button: 'Verstuur' };
-      case 'court': return { secret: 'Je staat terecht', prompt: x.text, ask: 'Schrijf je verdediging.', button: 'Ik pleit onschuldig' };
-      case 'photo': return { prompt: 'Welk onderschrift hoort bij deze foto?', ask: 'De foto staat op de tv.', button: 'Verstuur' };
-      case 'mole': return { secret: `Doe ${this.nameOf(pid === x.mole ? x.decoy : x.target)} na`, prompt: x.ask, ask: 'Bijna iedereen doet dezelfde persoon na. Misschien ben jij de mol. Noem geen namen.', button: 'Verstuur' };
+      case 'fake': return { prompt: `${this.nameOf(x.by)}: ${x.ask}`, ask: L(`Verzin wat ${this.nameOf(x.by)} toen stuurde. Zo echt mogelijk.`, `Make up what ${this.nameOf(x.by)} sent. As real as you can.`), button: L('Verstuur als echt', 'Send as real') };
+      case 'scene': return { secret: L(`Jij bent ${this.nameOf(x.by)}`, `You are ${this.nameOf(x.by)}`), prompt: fill(this.card.scene, this.nameOf(x.by)), ask: L('Schrijf het bericht zoals die persoon het zou doen. Noem geen namen.', 'Write the message the way that person would. No names.'), button: L('Verstuur', 'Send') };
+      case 'court': return { secret: L('Je staat terecht', 'You are on trial'), prompt: x.text, ask: L('Schrijf je verdediging.', 'Write your defence.'), button: L('Ik pleit onschuldig', 'I plead not guilty') };
+      case 'photo': return { prompt: L('Welk onderschrift hoort bij deze foto?', 'What is the caption for this photo?'), ask: L('De foto staat op de tv.', 'The photo is on the TV.'), button: L('Verstuur', 'Send') };
+      case 'mole': return { secret: L(`Doe ${this.nameOf(pid === x.mole ? x.decoy : x.target)} na`, `Imitate ${this.nameOf(pid === x.mole ? x.decoy : x.target)}`), prompt: x.ask, ask: L('Bijna iedereen doet dezelfde persoon na. Misschien ben jij de mol. Noem geen namen.', 'Almost everyone imitates the same person. Maybe you are the mole. No names.'), button: L('Verstuur', 'Send') };
     }
   }
 }

@@ -1,0 +1,63 @@
+// Texts that fit any group, in Flemish and English. brew.js puts them in every spelbestand, and
+// a file without English gets them when people play in English.
+export const SCENES = [
+  ['{naam} laat weten dat het iets later wordt', "{naam} lets everyone know they're running late"],
+  ['{naam} vraagt hulp bij een verhuis, zonder het woord verhuis te gebruiken', '{naam} asks for help moving house, without using the word moving'],
+  ['{naam} zegt af voor een feest', '{naam} cancels on a party'],
+  ['{naam} splitst de rekening van gisteravond', "{naam} splits last night's bill"],
+  ['{naam} bestelt eten voor de hele groep', '{naam} orders food for the whole group'],
+  ['{naam} reageert op zeven gemiste oproepen', '{naam} replies to seven missed calls'],
+  ['{naam} verkoopt een tweedehands zetel', '{naam} sells a second-hand sofa'],
+  ['{naam} zit vast op een trein', '{naam} is stuck on a train'],
+  ['{naam} wenst iemand een gelukkige verjaardag', '{naam} wishes somebody a happy birthday'],
+  ['{naam} heeft iets gebroken en geeft het toe', '{naam} has broken something and owns up'],
+  ['{naam} plant een weekend weg met de groep', '{naam} plans a weekend away with the group'],
+  ['{naam} wint de lotto en laat het weten', '{naam} wins the lottery and lets you know'],
+  ['{naam} vraagt een lift naar de luchthaven', '{naam} asks for a lift to the airport'],
+  ['{naam} schrijft een review over een frituur', '{naam} writes a review of a chip shop'],
+  ['{naam} is per ongeluk op café beland', '{naam} has ended up in the pub by accident'],
+  ['{naam} wordt burgemeester', '{naam} becomes mayor'],
+  ['{naam} meldt dat het bier op is', '{naam} announces that the beer has run out'],
+  ['{naam} verliest een spel en is er niet goed van', '{naam} loses a game and takes it badly'],
+  ["{naam} stuurt om drie uur 's nachts een bericht", '{naam} sends a message at three in the morning'],
+  ['{naam} legt aan de politie uit waarom er een winkelkar in de tuin staat', "{naam} explains to the police why there's a shopping trolley in the garden"],
+  ['{naam} opent een eigen café', '{naam} opens their own pub'],
+];
+export const MOLES = [
+  ['Het eerste bericht na een zware avond', 'The first message after a heavy night'],
+  ['Wat hoor je op de voicemail van deze persoon?', "What do you hear on this person's voicemail?"],
+  ['Het openingsbod in een ruzie over de rekening', 'The opening bid in a fight over the bill'],
+  ['De openingszin op Tinder', 'The opening line on Tinder'],
+  ['De smoes om niet mee te gaan sporten', 'The excuse for skipping the gym'],
+  ['Een review van één ster over een hotel', 'A one-star review of a hotel'],
+  ['Het laatste bericht voor de batterij leeg was', 'The last message before the battery died'],
+  ['De speech op het eigen verjaardagsfeest', 'The speech at their own birthday party'],
+  ['Het bericht aan de buren over het lawaai', 'The message to the neighbours about the noise'],
+  ['Een poging om een vergeten verjaardag goed te maken', 'An attempt to make up for a forgotten birthday'],
+  ['De reactie op een pint van zeven euro', 'The reaction to a pint costing seven euros'],
+  ['Een zoekertje voor een nieuwe huisgenoot', 'An ad for a new flatmate'],
+  ['Het antwoord op ‘waar zit je?’', 'The answer to ‘where are you?’'],
+  ['De eerste zin van de autobiografie', 'The first line of their autobiography'],
+  ['De nieuwe groepsregel nummer één', 'The new group rule number one'],
+  ['Een brief aan Sinterklaas', 'A letter to Santa'],
+  ['De slogan van de eigen politieke partij', 'The slogan of their own political party'],
+];
+export const CRIMES = [
+  ['Heeft de groepschat gelezen en niet geantwoord', "Read the group chat and didn't reply"],
+  ['Zei ‘ik ben onderweg’ vanuit de zetel', "Said ‘I'm on my way’ from the sofa"],
+  ['Nam de laatste friet en keek de andere kant op', 'Took the last chip and looked the other way'],
+  ['Stemde in de poll en kwam niet opdagen', "Voted in the poll and didn't show up"],
+  ['Vergat te betalen, twee keer', 'Forgot to pay, twice'],
+  ['Kwam aan met lege handen en vertrok met restjes', 'Arrived empty-handed and left with leftovers'],
+  ['Zei ‘nog eentje’ en meende het niet', "Said ‘just one more’ and didn't mean it"],
+  ['Legde een spel uit zonder de regels te kennen', 'Explained a game without knowing the rules'],
+  ['Bracht cola mee naar een bierfeest', 'Brought cola to a beer party'],
+  ['Zette het gesprek stil met een kattenfilmpje', 'Killed the conversation with a cat video'],
+  ['Zei dat donderdag past, en bedoelde een andere donderdag', 'Said Thursday was fine, and meant a different Thursday'],
+  ['Gooide de dobbelsteen van tafel en telde hem toch', 'Threw the die off the table and still counted it'],
+  ['Liet iedereen wachten op één persoon, namelijk zichzelf', 'Kept everyone waiting for one person, namely themselves'],
+  ['Koos de muziek en vroeg het aan niemand', 'Chose the music and asked nobody'],
+];
+const WORDS = [['berichten', 'messages'], ['dagen', 'days'], ['keer', 'times'], ['foto’s', 'photos'], ['polls', 'polls'], ['woorden', 'words']];
+/** Flemish to English. */
+export const stock = Object.fromEntries([...SCENES, ...MOLES, ...CRIMES, ...WORDS]);

@@ -1,0 +1,30 @@
+/* The page that turns a WhatsApp export into a spelbestand */
+body.maker { height: auto; min-height: 100%; font-size: 17px; line-height: 1.5; background: repeating-linear-gradient(90deg, var(--room) 0 64px, var(--lit) 64px 128px); overflow-x: clip; }
+.maker header { max-width: 980px; margin: 0 auto; padding: 28px 20px 8px; display: flex; align-items: flex-end; gap: 18px; }
+.maker header h1 { font-size: clamp(27px, 6vw, 52px); }
+#glasses { display: flex; gap: 4px; flex: none; } #glasses .pint { width: clamp(38px, 7vw, 64px); } #glasses .pint:nth-child(2) { translate: 0 -8px; }
+.maker main { max-width: 980px; margin: 0 auto; padding: 12px 20px 60px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.maker section { color-scheme: light; background: var(--foam); color: var(--ink); border-radius: 16px; padding: 22px; box-shadow: 0 6px 0 var(--ink); display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.maker h2 { font-size: 25px; } .maker p, .maker li { max-width: 68ch; }
+.maker ol { margin: 0; padding-left: 1.3em; }
+.maker .drop { border: 3px dashed #240a1288; border-radius: 12px; padding: 34px 18px; display: grid; justify-items: center; gap: 12px; text-align: center; cursor: pointer; }
+.maker .drop.over { background: #f8b62d55; } .maker .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; } .maker .drop:focus-within { outline: 4px solid var(--amber); outline-offset: 3px; }
+.maker .btn { display: inline-block; background: var(--amber); color: var(--ink); font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.2; padding: 14px 22px; border-radius: 12px; box-shadow: 0 4px 0 var(--ink); text-decoration: none; text-align: center; }
+.maker .btn:active { transform: translateY(4px); box-shadow: none; } .maker .btn:disabled { background: #cbb9a4; box-shadow: none; }
+.maker .plain { background: none; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; padding: 6px 0; justify-self: start; }
+.maker .err { max-width: none; background: #a3140c; color: #fff; border-radius: 10px; padding: 10px 14px; font-weight: 700; } .maker .err:empty { display: none; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px 18px; }
+.people div { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 10px; align-items: center; }
+.people input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--room); } .people small { grid-column: 2; font-size: 14px; }
+.maker input[type=text] { width: 100%; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 9px; padding: 9px 12px; font-size: 17px; font-weight: 700; }
+.people .off input[type=text] { opacity: .45; }
+.maker label.field { display: grid; gap: 6px; font-weight: 700; } .maker label.field span { font-weight: 600; font-size: 15px; }
+.snaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.snaps button { position: relative; padding: 0; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: #ead9b8; } .snaps img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.snaps button[aria-pressed=false] img { opacity: .18; filter: grayscale(1); } .snaps button[aria-pressed=false]::after { content: 'Weg'; position: absolute; inset: 0; display: grid; place-content: center; font-family: var(--display); font-weight: 400; font-size: 19px; }
+.maker .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.steps { list-style: none; padding: 0 !important; display: grid; gap: 8px; } .steps li { padding: 9px 14px; border-radius: 9px; background: #ead9b8; } .steps .now { background: var(--amber); font-weight: 800; } .steps .done { background: var(--right); } .steps .fail { background: #a3140c; color: #fff; }
+.tally-list { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; margin: 0; list-style: none; } .tally-list b { font-family: var(--display); font-weight: 400; font-size: 25px; margin-right: 6px; }
+.maker section a:not(.btn) { color: var(--room); font-weight: 800; }
+#flags { margin-left: auto; align-self: center; flex: none; }
+@media (max-width: 560px) { .maker header { flex-wrap: wrap; } .maker header h1 { order: 3; width: 100%; } }
